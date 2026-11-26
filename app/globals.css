@@ -250,6 +250,25 @@ button.chip { cursor: pointer; }
 .room-list { display: flex; flex-direction: column; gap: 6px; }
 .room-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 6px; align-items: center; }
 @media (max-width: 600px) { .room-row { grid-template-columns: 1fr 1fr; } }
+.room-edit { display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.room-house { grid-column: 1 / 4; align-self: center; }
+@media (max-width: 600px) { .room-house { grid-column: 1 / -1; } }
+.spec-edit { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: var(--r-sm); background: var(--sunk); }
+.spec-row { display: grid; grid-template-columns: 170px minmax(0, 1fr) minmax(0, 2fr) 120px auto auto; gap: 6px; align-items: center; }
+.spec-pending { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+@media (max-width: 760px) {
+  .spec-row { grid-template-columns: 1fr 1fr; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .spec-row .spec-text { grid-column: 1 / -1; }
+}
+.room-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 14px; align-items: start; }
+.room-card h3 { margin: 0; }
+.spec-table { display: flex; flex-direction: column; gap: 10px; }
+.spec-cat { display: flex; flex-direction: column; gap: 4px; }
+.spec-line { display: grid; grid-template-columns: minmax(90px, 0.8fr) minmax(0, 2fr); gap: 10px; font-size: 0.9rem; padding: 4px 0; border-top: 1px solid var(--line); }
+.spec-item { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.spec-val { min-width: 0; overflow-wrap: anywhere; }
+.sticky-actions { position: sticky; bottom: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--bg); border-top: 1px solid var(--line); z-index: 5; }
+.import-preview { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 
 /* 2024 OBC clause references */
 .clause-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 4px; vertical-align: middle; }

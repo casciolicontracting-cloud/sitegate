@@ -38,6 +38,29 @@ export const ROOM_KIND_LABEL: Record<RoomKind, string> = {
   laundry: 'Laundry / mud', hall: 'Hall / stair / foyer', mechanical: 'Mechanical', storage: 'Storage / closet', garage: 'Garage', other: 'Other',
 };
 
+/** What a room spec is about. Decides which tasks it shows up in (see specTargets). */
+export const SPEC_CATEGORIES = [
+  'flooring', 'tile', 'walls', 'ceiling', 'millwork', 'countertop', 'plumbing', 'lighting', 'electrical',
+  'appliance', 'hardware', 'doors_trim', 'hvac', 'accessory', 'other',
+] as const;
+export type SpecCategory = (typeof SPEC_CATEGORIES)[number];
+export const SPEC_CATEGORY_LABEL: Record<SpecCategory, string> = {
+  flooring: 'Flooring', tile: 'Tile', walls: 'Wall finish / paint', ceiling: 'Ceiling', millwork: 'Cabinetry & millwork',
+  countertop: 'Countertops', plumbing: 'Plumbing fixtures', lighting: 'Lighting', electrical: 'Outlets, switches & devices',
+  appliance: 'Appliances', hardware: 'Hardware', doors_trim: 'Doors & trim', hvac: 'HVAC (registers, diffusers)',
+  accessory: 'Accessories & mirrors', other: 'Other',
+};
+
+/** One line of a designer's room-by-room specification. */
+export interface RoomSpec {
+  id: string; // stable: checklist progress is stored against it
+  category: SpecCategory;
+  item: string; // e.g. "Vanity faucet"
+  spec: string; // e.g. "Brizo Litze widespread, brushed nickel, 8 in centres"
+  source?: string; // sheet or document it came from, e.g. "ID-204" or "Finish schedule p.3"
+  pending?: boolean; // selection not final yet
+}
+
 /** A room confirmed from the floor plans. `sheet` and `box` locate it on a drawing. */
 export interface Room {
   id: string;
@@ -46,7 +69,14 @@ export interface Room {
   kind: RoomKind;
   sheet?: string;
   box?: Box;
+  /** Designer specs for this room. */
+  specs?: RoomSpec[];
+  /** 'house' = whole-house specs (e.g. all interior doors). Gets no generic room checks. */
+  scope?: 'house';
+  notes?: string;
 }
+
+export const HOUSE_ROOM_ID = 'whole-house';
 
 export function roomId(name: string, level: string): string {
   return `${level}-${name}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'room';
@@ -123,7 +153,7 @@ const t = (d: Omit<TaskDef, 'kind'>): TaskDef => ({ kind: 'task', ...d });
 const i = (d: Omit<InspDef, 'kind'>): InspDef => ({ kind: 'insp', ...d });
 const MUNI = 'Notify the municipality through its inspection booking line or portal, quoting the permit number. Work must not be covered until passed.';
 const hasBrick = (f: Features) => f.cladding.includes('brick') || f.cladding.includes('stone');
-const finished = (r: Room) => !['garage', 'mechanical', 'storage'].includes(r.kind);
+const finished = (r: Room) => r.scope !== 'house' && !['garage', 'mechanical', 'storage'].includes(r.kind);
 
 // Room-by-room checks added to a task once the rooms are confirmed from the floor plans.
 const ROOM_CHECKS = {
@@ -140,6 +170,48 @@ const ROOM_CHECKS = {
   trim: (r: Room) => (finished(r) ? ['Doors, casing and baseboard installed'] : []),
   paint: (r: Room) => (finished(r) ? ['Painted per palette, touch-ups done'] : []),
 };
+
+// ---------------------------------------------------------------------------
+// Designer specs → tasks. Fixtures, lighting, appliances and registers get a rough-in check
+// (locations confirmed before close-in) and a finish check; finishes get a finish check only.
+// Everything for one bathroom stays in that bathroom's own task.
+
+export interface SpecTarget { task: string; mode: 'rough' | 'finish' }
+
+export function specTargets(r: Room, s: RoomSpec): SpecTarget[] {
+  const bath = r.scope !== 'house' && r.kind === 'bathroom';
+  const kitchen = r.scope !== 'house' && r.kind === 'kitchen';
+  const own = bath ? 'n-bath-{n}' : kitchen ? 'n-kitchen' : null;
+  const fin = (task: string): SpecTarget => ({ task, mode: 'finish' });
+  const rough = (task: string): SpecTarget => ({ task, mode: 'rough' });
+  switch (s.category) {
+    case 'flooring': return [fin(bath ? 'n-bath-{n}' : 'n-floor')];
+    case 'tile': return [fin(own || 'n-floor')];
+    case 'walls': case 'ceiling': return [fin('n-paint')];
+    case 'millwork': case 'countertop': return [fin(own || 'n-millwork')];
+    case 'plumbing': return [rough('m-plumb'), fin(own || 'z-plumb')];
+    case 'lighting': case 'electrical': return [rough('m-elec'), fin('n-fixtures')];
+    case 'appliance': return [rough('m-elec'), fin(kitchen ? 'n-kitchen' : 'n-fixtures')];
+    case 'hardware': case 'doors_trim': return [fin('n-trim')];
+    case 'hvac': return [rough('m-hvac'), fin('z-hvac')];
+    case 'accessory': case 'other': return [fin(bath ? 'n-bath-{n}' : 'n-fixtures')];
+    default: return [fin('n-fixtures')];
+  }
+}
+
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+/** Checklist text for one spec in one task. */
+export function specCheckText(s: RoomSpec, mode: SpecTarget['mode']): string {
+  const what = clip(s.item.trim() || SPEC_CATEGORY_LABEL[s.category], 80);
+  const detail = clip(s.spec.trim(), 220);
+  if (mode === 'rough') return `Rough-in matches selection for ${what}${detail ? `: ${detail}` : ''}`;
+  return detail ? `${what}: ${detail}` : what;
+}
+
+function hasSpecFor(f: Features, task: string): boolean {
+  return f.rooms.some((r) => (r.specs || []).some((s) => specTargets(r, s).some((x) => x.task === task)));
+}
 
 export const PHASES: PhaseDef[] = [
   {
@@ -316,12 +388,18 @@ export const PHASES: PhaseDef[] = [
         checks: ['Shower waterproofing per manufacturer, flood-tested', 'Blocking for grab bars and accessories', 'Exhaust fan ducted outside and working', 'Finishes match selections'] }),
       t({ id: 'n-kitchen', name: 'Kitchen', trade: 'Cabinets & counters', topics: ['kitchen'], codes: ['B9.32'],
         checks: ['Cabinets match cabinet plan', 'Appliance sizes fit openings', 'Gas and electrical at each appliance match specs', 'Range hood vented outside', 'Countertops templated and installed per surface plan'] }),
+      t({ id: 'n-millwork', name: 'Cabinetry, vanities and built-ins', trade: 'Cabinets & counters', topics: ['interior_finish'], codes: [],
+        when: (f) => hasSpecFor(f, 'n-millwork'),
+        checks: ['Each unit matches the designer drawings (sizes, door style, finish)', 'Installed level, plumb and secured to blocking', 'Countertops templated and installed per selection'] }),
       t({ id: 'n-floor', perRoom: ROOM_CHECKS.floor, name: 'Flooring', trade: 'Flooring', topics: ['interior_finish'], codes: ['B9.30'],
         checks: ['Subfloor flat and dry', 'Product and layout per selections', 'Transitions'] }),
       t({ id: 'n-trim', perRoom: ROOM_CHECKS.trim, name: 'Interior doors and trim', trade: 'Trim & doors', topics: ['interior_finish'], codes: [],
         checks: ['Doors hung and swing per plan', 'Casing and baseboard per style guide'] }),
       t({ id: 'n-paint', perRoom: ROOM_CHECKS.paint, name: 'Paint', trade: 'Painter', topics: ['interior_finish'], codes: [],
         checks: ['Colours match paint palette', 'Coats and sheen per spec', 'Touch-ups after trades'] }),
+      t({ id: 'n-fixtures', name: 'Lighting, devices and accessories', trade: 'Electrician', topics: ['electrical', 'interior_finish'], codes: ['OESC'],
+        when: (f) => hasSpecFor(f, 'n-fixtures'),
+        checks: ['Each fixture and device matches the designer selection and location', 'Mounting heights and centring per the designer elevations', 'Everything tested and working'] }),
     ],
   },
   {
@@ -374,7 +452,15 @@ export interface PlanTask {
   needs: string[];
 }
 
-export interface PlanCheck { id: string; text: string; group?: string; clauses: string[] }
+export interface PlanCheck {
+  id: string;
+  text: string;
+  group?: string;
+  clauses: string[];
+  /** For checks made from a designer spec: where it came from and whether it's final. */
+  source?: string;
+  pending?: boolean;
+}
 export interface CheckGroup { id: string; label: string; room: Room }
 
 export interface PlanInsp {
@@ -418,13 +504,14 @@ export function normalizeFeatures(raw: Partial<Features> | null | undefined): Fe
   return f;
 }
 
-/** Rooms ordered by level (as first seen) then name, for consistent sub-sections. */
+/** Rooms ordered by level (as first seen) then name, whole-house first, for consistent sub-sections. */
 export function sortRooms(rooms: Room[]): Room[] {
   const levels = [...new Set(rooms.map((r) => r.level))];
-  return [...rooms].sort((a, b) => levels.indexOf(a.level) - levels.indexOf(b.level) || a.name.localeCompare(b.name));
+  return [...rooms].sort((a, b) => Number(b.scope === 'house') - Number(a.scope === 'house')
+    || levels.indexOf(a.level) - levels.indexOf(b.level) || a.name.localeCompare(b.name));
 }
 
-export const roomLabel = (r: Room) => (r.level ? `${r.name} · ${r.level}` : r.name);
+export const roomLabel = (r: Room) => (r.scope === 'house' ? 'Whole house' : r.level ? `${r.name} · ${r.level}` : r.name);
 
 export function buildPlan(rawFeatures: Partial<Features> | null | undefined): Plan {
   const f = normalizeFeatures(rawFeatures);
@@ -432,7 +519,7 @@ export function buildPlan(rawFeatures: Partial<Features> | null | undefined): Pl
   const tasks: Record<string, PlanTask> = {};
   const insps: Record<string, PlanInsp> = {};
   const rooms = sortRooms(f.rooms);
-  const baths = rooms.filter((r) => r.kind === 'bathroom');
+  const baths = rooms.filter((r) => r.kind === 'bathroom' && r.scope !== 'house');
 
   for (const ph of PHASES) {
     const items: Array<PlanTask | PlanInsp> = [];
@@ -453,13 +540,20 @@ export function buildPlan(rawFeatures: Partial<Features> | null | undefined): Pl
         const room = byRoom ? baths[n - 1] : undefined;
         const checks: PlanCheck[] = it.checks.map((text, i) => ({ id: String(i), text, clauses: CHECK_CLAUSES[it.id]?.[i] || [] }));
         const groups: CheckGroup[] = [];
-        if (it.perRoom) {
-          for (const r of rooms) {
-            const extra = it.perRoom(r);
-            if (!extra.length) continue;
-            groups.push({ id: r.id, label: roomLabel(r), room: r });
-            extra.forEach((text, j) => checks.push({ id: `${r.id}:${j}`, text, group: r.id, clauses: [] }));
-          }
+        for (const r of room ? [room] : rooms) {
+          const extra = it.perRoom && r.scope !== 'house' && !room ? it.perRoom(r) : [];
+          // Designer specs for this room that belong in this task. Check ids use the spec id, so
+          // editing or reordering specs keeps progress attached.
+          const specs = (r.specs || []).flatMap((sp) => specTargets(r, sp).filter((x) => x.task === it.id).map((x) => ({ sp, mode: x.mode })));
+          if (!extra.length && !specs.length) continue;
+          // A room's own task (one bathroom) lists its specs in the main checklist, not a sub-section.
+          const group = room ? undefined : r.id;
+          if (group) groups.push({ id: r.id, label: roomLabel(r), room: r });
+          extra.forEach((text, j) => checks.push({ id: `${r.id}:${j}`, text, group, clauses: [] }));
+          specs.forEach(({ sp, mode }) => checks.push({
+            id: `${r.id}:s:${sp.id}:${mode}`, text: specCheckText(sp, mode), group, clauses: [],
+            ...(sp.source ? { source: sp.source } : {}), ...(sp.pending ? { pending: true } : {}),
+          }));
         }
         const pt: PlanTask = {
           kind: 'task', key: sub(it.id), name: room ? `Bathroom: ${roomLabel(room)}` : sub(it.name), phase: ph.id, trade: it.trade,

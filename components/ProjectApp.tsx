@@ -9,9 +9,10 @@ import { FlowChart, PhaseView } from './Flow';
 import { InspPanel, TaskPanel } from './TaskPanel';
 import { ContactsView, DeficienciesView, DrawingsView, InspectionsView, NotesView } from './Registers';
 import { GanttView, PhotosView, TimelineView } from './Progress';
+import { RoomsView } from './RoomsView';
 import { Mark } from './ui';
 
-export type Tab = 'today' | 'flow' | 'gantt' | 'timeline' | 'photos' | 'drawings' | 'inspections' | 'deficiencies' | 'notes' | 'contacts';
+export type Tab = 'today' | 'flow' | 'gantt' | 'timeline' | 'photos' | 'drawings' | 'rooms' | 'inspections' | 'deficiencies' | 'notes' | 'contacts';
 
 export interface Nav {
   tab: Tab;
@@ -23,7 +24,7 @@ export interface Nav {
 
 const TABS: Array<[Tab, string]> = [
   ['today', 'Today'], ['flow', 'Plan'], ['gantt', 'Gantt chart'], ['timeline', 'Timeline'], ['photos', 'Photos'],
-  ['drawings', 'Drawings'], ['inspections', 'Inspections'],
+  ['drawings', 'Drawings'], ['rooms', 'Rooms'], ['inspections', 'Inspections'],
   ['deficiencies', 'Deficiencies'], ['notes', 'Notes & questions'], ['contacts', 'Contacts'],
 ];
 
@@ -90,6 +91,7 @@ export function ProjectApp({ id }: { id: string }) {
             {tab === 'timeline' && <TimelineView store={store} nav={nav} />}
             {tab === 'photos' && <PhotosView store={store} nav={nav} />}
             {tab === 'drawings' && <DrawingsView store={store} nav={nav} />}
+            {tab === 'rooms' && <RoomsView store={store} nav={nav} />}
             {tab === 'inspections' && <InspectionsView store={store} nav={nav} />}
             {tab === 'deficiencies' && <DeficienciesView store={store} nav={nav} />}
             {tab === 'notes' && <NotesView store={store} nav={nav} />}

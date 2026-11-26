@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { ROOM_KINDS, TOPICS } from '@/lib/template';
+import { ROOM_KINDS, SPEC_CATEGORIES, TOPICS } from '@/lib/template';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
 
-const DISCIPLINES = ['Architectural', 'Structural', 'Mechanical', 'Electrical', 'Plumbing', 'Site / civil', 'Energy', 'Other'];
+const DISCIPLINES = ['Architectural', 'Structural', 'Mechanical', 'Electrical', 'Plumbing', 'Site / civil', 'Energy', 'Interior design', 'Other'];
 
 const PROMPT = (text: string) => `You are reading one sheet from a residential construction drawing set for a custom home in Ontario, Canada.
 Image 1 is the whole sheet. Images 2-5 are its top-left, top-right, bottom-left and bottom-right quadrants at higher detail.
@@ -30,6 +30,12 @@ Reply with only one JSON object, no prose, in this shape:
   "rooms": for floor plan sheets only, up to 40 objects, one per labelled room or space:
     {"name": room label as written (e.g. "Ensuite", "Bedroom 2", "Mud room"), "level": the floor it is on as titled (e.g. "Basement", "Ground floor", "Second floor"),
      "kind": one of ${JSON.stringify(ROOM_KINDS)}, "box": the room's outline}; [] for other sheets,
+  "room_specs": for interior design sheets, finish schedules, room finish legends, millwork, tile, lighting, plumbing fixture, hardware or appliance schedules and selection sheets only, up to 60 objects, one per specified item per room:
+    {"room": room name as written ("Whole house" for items that apply throughout), "level": the floor if shown, else "",
+     "category": one of ${JSON.stringify(SPEC_CATEGORIES)},
+     "item": what it is, short (e.g. "Floor", "Shower walls", "Vanity faucet", "Pendants over island", "Paint, walls"),
+     "spec": the selection as written: product, model, colour, size, pattern, finish, mounting height (under 160 characters),
+     "where": the schedule, elevation or detail reference, "" if none}; [] for other sheets,
   "questions": up to 5 short strings naming information that is unclear, conflicting, illegible or missing that a site supervisor should raise with the designer
 }
 Every "box" is [x0, y0, x1, y1] in Image 1 (the whole sheet) as fractions from 0 to 1, origin at the top-left, x to the right and y down. Make it tight around the item.
@@ -106,7 +112,7 @@ export async function POST(req: Request) {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens: 10000, messages: [{ role: 'user', content }] }),
+    body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens: 14000, messages: [{ role: 'user', content }] }),
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
@@ -138,12 +144,28 @@ export async function POST(req: Request) {
     const label = String(o.label || '').slice(0, 80).trim();
     return box && label && isTopic(o.topic) ? [{ topic: String(o.topic), label, box }] : [];
   }) : [];
-  const rooms = Array.isArray(parsed.rooms) ? parsed.rooms.slice(0, 40).flatMap((r) => {
+  type RoomOut = { name: string; level: string; kind: string; box?: number[]; specs?: Array<{ category: string; item: string; spec: string; where?: string }> };
+  const rooms: RoomOut[] = Array.isArray(parsed.rooms) ? parsed.rooms.slice(0, 40).flatMap((r): RoomOut[] => {
     const o = (r || {}) as Json;
     const name = String(o.name || '').slice(0, 60).trim();
     const box = cleanBox(o.box);
     return name ? [{ name, level: String(o.level || '').slice(0, 40).trim(), kind: oneOf(o.kind, ROOM_KINDS) || 'other', ...(box ? { box } : {}) }] : [];
   }) : [];
+
+  // Specs from designer sheets attach to the room of the same name on this sheet, or become a room of their own.
+  const specRows = Array.isArray(parsed.room_specs) ? parsed.room_specs.slice(0, 60) : [];
+  for (const x of specRows) {
+    const o = (x || {}) as Json;
+    const name = String(o.room || '').slice(0, 60).trim();
+    const item = String(o.item || '').slice(0, 100).trim();
+    const spec = String(o.spec || '').slice(0, 300).trim();
+    if (!name || (!item && !spec)) continue;
+    const level = String(o.level || '').slice(0, 40).trim();
+    const category = oneOf(o.category, SPEC_CATEGORIES) || 'other';
+    let room = rooms.find((r) => r.name.toLowerCase() === name.toLowerCase() && (!level || !r.level || r.level.toLowerCase() === level.toLowerCase()));
+    if (!room) { room = { name, level, kind: 'other' }; rooms.push(room); }
+    (room.specs ||= []).push({ category, item, spec, where: String(o.where || '').slice(0, 80) });
+  }
 
   const full = {
     number: String(parsed.sheet_number || '').slice(0, 40),

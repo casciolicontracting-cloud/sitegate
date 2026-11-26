@@ -126,7 +126,10 @@ export function TaskPanel({ store, nav, taskKey, onClose }: { store: ProjectStor
   const checkRow = (c: PlanCheck) => (
     <label key={c.id} className={`check ${checks[c.id] ? 'done' : ''}`}>
       <input type="checkbox" checked={!!checks[c.id]} disabled={verified} onChange={() => setChecks([c.id], !checks[c.id])} />
-      <span>{c.text} <ClauseChips ids={c.clauses} onOpen={setClause} /></span>
+      <span>
+        {c.pending && <span className="pill warn" style={{ marginRight: 6 }}>Selection pending</span>}
+        {c.text} {c.source && <span className="mono muted small">· {c.source}</span>} <ClauseChips ids={c.clauses} onOpen={setClause} />
+      </span>
     </label>
   );
 

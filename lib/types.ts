@@ -33,6 +33,9 @@ export interface SheetRoom {
   level: string;
   kind: RoomKind;
   box?: Box;
+  scope?: 'house';
+  /** Specs read from a finish schedule or designer sheet, before anyone confirms them. */
+  specs?: Array<{ category: string; item: string; spec: string; where?: string }>;
 }
 
 /** A drawing view on a sheet (plan, section, detail, schedule) and the topic it covers. */

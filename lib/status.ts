@@ -5,7 +5,8 @@
 // template order ("after" tasks, "needs" inspections) is shown as a reminder of
 // the usual sequence, and a gate shows as passed once its phase is complete.
 
-import { roomId, type Box, type Plan, type PlanPhase, type PlanTask, type PlanInsp, type Features, type Room } from './template';
+import { cleanRoom, cleanSpecs, mergeRooms } from './setupFile';
+import { type Box, type Plan, type PlanPhase, type PlanTask, type PlanInsp, type Features, type Room } from './template';
 import type { ProjectBundle, Sheet, InspStatus } from './types';
 
 export type TaskStatus = 'ready' | 'active' | 'review' | 'verified';
@@ -65,6 +66,21 @@ export class Engine {
     for (const a of t.after) if (!this.isVerified(a)) out.push({ kind: 'task', key: a, label: this.plan.tasks[a]?.name || a });
     for (const n of t.needs) if (!this.inspCleared(n)) out.push({ kind: 'insp', key: n, label: `${this.plan.insps[n]?.name || n} inspection` });
     return out;
+  }
+
+  /** Every task with checks for this room (its own task, or its sub-section), with ticked counts. */
+  roomProgress(roomId: string) {
+    const tasks = Object.values(this.plan.tasks).flatMap((t) => {
+      const own = t.room?.id === roomId;
+      const items = own ? t.checks : t.checks.filter((c) => c.group === roomId);
+      if (!items.length) return [];
+      const c = this.data.tasks[t.key]?.checks || {};
+      const done = this.isVerified(t.key) ? items.length : items.filter((x) => c[x.id]).length;
+      return [{ task: t, done, total: items.length }];
+    });
+    const done = tasks.reduce((n, x) => n + x.done, 0);
+    const total = tasks.reduce((n, x) => n + x.total, 0);
+    return { tasks, done, total, pct: total ? Math.round((done / total) * 100) : 0 };
   }
 
   /** Checks ticked, optionally within one room group. */
@@ -173,23 +189,29 @@ export function aggregateFeatures(sheets: Sheet[], base: Features): Features {
   }
   if (anyCladding) f.cladding = [...cladding];
   if (!seen.gas && seen.heating) f.gas = f.heating === 'gas_forced' || f.heating === 'boiler' || f.fireplace === 'gas';
-  if (!f.rooms.length) f.rooms = collectRooms(sheets);
-  const baths = f.rooms.filter((r) => r.kind === 'bathroom').length;
+  // Confirmed or imported rooms win; rooms and specs read from the sheets fill in around them.
+  f.rooms = mergeRooms(f.rooms, collectRooms(sheets));
+  const baths = f.rooms.filter((r) => r.kind === 'bathroom' && r.scope !== 'house').length;
   if (baths) f.bathrooms = baths;
   return f;
 }
 
-/** Rooms read from all sheets, one per name + level (the first sheet that shows it keeps the location). */
+/**
+ * Rooms read from all sheets, one per name + level. The first floor plan that shows a room keeps
+ * its location; specs from finish schedules and designer sheets are combined, each noting its sheet.
+ */
 export function collectRooms(sheets: Sheet[]): Room[] {
-  const out = new Map<string, Room>();
+  let out: Room[] = [];
   for (const s of sheets) {
-    for (const r of s.rooms || []) {
-      const name = (r.name || '').trim();
-      if (!name) continue;
-      const level = (r.level || '').trim();
-      const id = roomId(name, level);
-      if (!out.has(id)) out.set(id, { id, name, level, kind: r.kind || 'other', sheet: s.id, box: r.box });
-    }
+    const incoming = (s.rooms || []).flatMap((r) => {
+      const room = cleanRoom({ ...r, specs: undefined });
+      if (!room) return [];
+      room.specs = cleanSpecs(r.specs, s.number || (s.file_name ? `${s.file_name} p.${s.page}` : ''));
+      if (r.box && room.scope !== 'house') { room.box = r.box; room.sheet = s.id; }
+      if (r.kind && r.kind !== 'other' && room.scope !== 'house') room.kind = r.kind;
+      return [room];
+    });
+    out = mergeRooms(out, incoming);
   }
-  return [...out.values()];
+  return out;
 }

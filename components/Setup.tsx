@@ -5,6 +5,7 @@
 // is generated. Nothing from the drawings is used until a person confirms it.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { DISCIPLINES } from '@/lib/setupFile';
 import { renderFile } from '@/lib/pdf';
 import { aiEnabled, analyzeSheet } from '@/lib/analyze';
 import { newId, uploadFile } from '@/lib/supabase';
@@ -13,12 +14,12 @@ import { buildPlan, DEFAULT_FEATURES, normalizeFeatures, TOPICS, TOPIC_LABEL, ty
 import type { ProjectStore } from '@/lib/useProject';
 import type { Sheet } from '@/lib/types';
 import { finalizeRooms, RoomsEditor } from './Rooms';
+import { ImportSetup } from './ImportSetup';
 import { SheetViewer, StoredImage, toast, toastError } from './ui';
-
-const DISCIPLINES = ['Architectural', 'Structural', 'Mechanical', 'Electrical', 'Plumbing', 'Site / civil', 'Energy', 'Other'];
 
 export function Setup({ store }: { store: ProjectStore }) {
   const p = store.data!.project;
+  const [imports, setImports] = useState(0); // bumps after an import so the review step re-reads the project
   return (
     <div className="stack-lg">
       <div className="stack">
@@ -28,7 +29,7 @@ export function Setup({ store }: { store: ProjectStore }) {
           <span>3 · Construction plan</span>
         </div>
       </div>
-      {p.stage === 'drawings' ? <UploadStep store={store} /> : <ReviewStep store={store} />}
+      {p.stage === 'drawings' ? <UploadStep store={store} /> : <ReviewStep key={imports} store={store} onImported={() => setImports((n) => n + 1)} />}
     </div>
   );
 }
@@ -114,9 +115,17 @@ function UploadStep({ store }: { store: ProjectStore }) {
       <div className="stack">
         <h1>Upload the drawing set</h1>
         <p className="muted" style={{ maxWidth: '65ch' }}>
-          Add the permit drawings: architectural, structural, mechanical, site and grading. PDFs are split into sheets.
-          Claude then reads each sheet for its number, revision, specifications and features of the house, and you confirm everything before the plan is built.
+          Add the permit drawings (architectural, structural, mechanical, site and grading) and the designer&apos;s package
+          (finish schedules, selections, elevations, lighting and millwork drawings). PDFs are split into sheets.
+          Claude reads each sheet for its number, revision, specifications, rooms and room-by-room selections, and you confirm everything before the plan is built.
         </p>
+      </div>
+      <div className="panel-box row between">
+        <div className="stack" style={{ gap: 2 }}>
+          <strong>Have a SiteGate setup file?</strong>
+          <span className="small muted">It loads the rooms with the designer&apos;s specs, house features, sheet register and questions in one go. Upload the drawings first so sheet details can match.</span>
+        </div>
+        <ImportSetup store={store} />
       </div>
 
       <label
@@ -186,7 +195,7 @@ function SheetStatus({ s }: { s: Sheet }) {
 
 // ---------------------------------------------------------------------------
 
-function ReviewStep({ store }: { store: ProjectStore }) {
+function ReviewStep({ store, onImported }: { store: ProjectStore; onImported: () => void }) {
   const { data } = store;
   const sheets = data!.sheets;
   const suggested = useMemo(() => aggregateFeatures(sheets, normalizeFeatures({ ...DEFAULT_FEATURES, ...data!.project.features })), [sheets, data]);
@@ -303,10 +312,14 @@ function ReviewStep({ store }: { store: ProjectStore }) {
       </section>
 
       <section className="panel-box stack">
-        <h2>Rooms</h2>
+        <div className="section-head" style={{ margin: 0 }}>
+          <h2>Rooms and designer specs</h2>
+          <ImportSetup store={store} onDone={onImported} />
+        </div>
         <p className="muted small">
-          {f.rooms.length ? 'Read from the floor plans. ' : 'No rooms were read yet. Add them here, or leave this empty to skip room sections. '}
+          {f.rooms.length ? 'Read from the floor plans and designer sheets. ' : 'No rooms were read yet. Add them here, import a setup file, or leave this empty to skip room sections. '}
           Each room gets its own section in the HVAC, plumbing, electrical, drywall, flooring, trim and paint checklists, and each bathroom becomes its own task.
+          Open a room&apos;s Specs to check the designer&apos;s selections: they become rough-in and finish checks in the tasks where each item goes in.
         </p>
         <RoomsEditor rooms={f.rooms} sheets={sheets} onChange={(rooms) => setF({ ...f, rooms })} />
       </section>
