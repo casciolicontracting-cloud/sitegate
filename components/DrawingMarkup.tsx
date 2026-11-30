@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Box } from '@/lib/template';
 import { TRADES } from '@/lib/template';
-import { tradeIcon, TradeBadge, TradeGlyph } from '@/lib/tradeIcons';
+import { tradeIcon, TradeBadge } from '@/lib/tradeIcons';
 import type { ProjectStore } from '@/lib/useProject';
 import type { Deficiency, Note, Sheet } from '@/lib/types';
 import { fmtDate, PhotoGrid, toast, toastError, useFileUrl } from './ui';
@@ -17,6 +17,7 @@ type Tool = 'view' | 'note' | 'question' | 'def';
 export type PinRef = { kind: 'note' | 'def'; id: string };
 type Pin = { ref: PinRef; x: number; y: number; trade: string | null; label: string; state: 'note' | 'open-q' | 'answered' | 'def-open' | 'def-fixed' | 'def-closed'; rev: string | null };
 
+const ALL_TRADES = 'General contractor';
 const TOOL_LABEL: Record<Tool, string> = { view: 'View', note: 'Note', question: 'Question', def: 'Deficiency' };
 const HINT: Record<Exclude<Tool, 'view'>, string> = {
   note: 'Tap the drawing where the note applies.',
@@ -85,13 +86,18 @@ export function DrawingMarkup({ store, sheet, focus, select, trade: defaultTrade
     return Math.min(6, Math.max(1, 0.9 / Math.max(focus[2] - focus[0], focus[3] - focus[1])));
   });
   const [tool, setTool] = useState<Tool>('view');
-  const [trade, setTrade] = useState<string>(defaultTrade || 'General contractor');
+  // The trade picker does two jobs: the trade for new pins, and which pins show.
+  // General contractor shows every trade's pins; any other trade shows only its own.
+  const [trade, setTrade] = useState<string>(() => {
+    const start = defaultTrade || ALL_TRADES;
+    if (!select || !store.data) return start;
+    const t = select.kind === 'note' ? store.data.notes.find((n) => n.id === select.id)?.trade : store.data.defs.find((d) => d.id === select.id)?.trade;
+    return t === start ? start : ALL_TRADES; // opening at another trade's pin: show everything
+  });
   // Pins start hidden so the drawing reads clean; opening at a pin, or adding one, shows them.
   const [shown, setShown] = useState(!!select);
   const [openOnly, setOpenOnly] = useState(false);
-  const [only, setOnly] = useState<Set<string>>(new Set()); // trades to show; empty = every trade
   const [pickTrade, setPickTrade] = useState(false);
-  const [filterOpen, setFilterOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
   const [text, setText] = useState('');
@@ -104,9 +110,8 @@ export function DrawingMarkup({ store, sheet, focus, select, trade: defaultTrade
 
 
   const pins = useMemo(() => (data ? sheetPins(sheet.id, data.notes, data.defs) : []), [data, sheet.id]);
-  const tradesHere = useMemo(() => [...new Set(pins.map((p) => p.trade || ''))].sort((a, b) => TRADES.indexOf(a as never) - TRADES.indexOf(b as never)), [pins]);
-  // The list follows the filters; the drawing also follows the show/hide switch.
-  const listed = pins.filter((p) => (!openOnly || isOpen(p)) && (!only.size || only.has(p.trade || '')));
+  // The list follows the trade and Open only; the drawing also follows the Show pins switch.
+  const listed = pins.filter((p) => (!openOnly || isOpen(p)) && (trade === ALL_TRADES || p.trade === trade));
   const visible = shown ? listed : [];
   const hiddenCount = pins.length - listed.length;
 
@@ -245,8 +250,8 @@ export function DrawingMarkup({ store, sheet, focus, select, trade: defaultTrade
             </button>
           ))}
         </div>
-        <button className="btn btn-sm trade-pick" onClick={() => setPickTrade((v) => !v)} aria-expanded={pickTrade} aria-label={`Trade for new pins: ${trade}`}>
-          <TradeBadge trade={trade} size={22} /> {tradeIcon(trade).short} ▾
+        <button className="btn btn-sm trade-pick" onClick={() => setPickTrade((v) => !v)} aria-expanded={pickTrade} aria-label={trade === ALL_TRADES ? 'Trade: General contractor, showing every trade’s pins' : `Trade: ${trade}, showing only its pins`}>
+          <TradeBadge trade={trade} size={22} /> {trade === ALL_TRADES ? 'GC · all pins' : `${tradeIcon(trade).short} pins`} ▾
         </button>
         <span className="grow" />
         <label className="switch">
@@ -261,30 +266,17 @@ export function DrawingMarkup({ store, sheet, focus, select, trade: defaultTrade
             <span>Open only</span>
           </label>
         )}
-        {tradesHere.length > 1 && <button className="btn btn-sm" aria-expanded={filterOpen} onClick={() => setFilterOpen((v) => !v)}>Trades{only.size ? ` (${only.size})` : ''}</button>}
         {pins.length > 0 && <button className="btn btn-sm" aria-expanded={listOpen} onClick={() => { setListOpen((v) => !v); setSelected(null); setDraft(null); }}>List <span className="num">{listed.length}</span></button>}
       </div>
 
       {pickTrade && (
-        <div className="trade-grid" role="listbox" aria-label="Trade for new pins">
+        <div className="trade-grid" role="listbox" aria-label="Trade">
+          <p className="trade-grid-note">GC shows every trade’s pins. Pick a trade to see only its pins; new pins use the trade picked here.</p>
           {TRADES.map((t) => (
             <button key={t} role="option" aria-selected={t === trade} className={t === trade ? 'on' : ''} onClick={() => { setTrade(t); setPickTrade(false); }}>
               <TradeBadge trade={t} size={26} /><span>{t}</span>
             </button>
           ))}
-        </div>
-      )}
-      {filterOpen && (
-        <div className="markup-filter topic-chips">
-          <button className={`chip ${!only.size ? 'on' : ''}`} onClick={() => setOnly(new Set())}>Every trade</button>
-          {tradesHere.map((t) => {
-            const on = only.has(t);
-            return (
-              <button key={t || 'none'} className={`chip ${on ? 'on' : ''}`} onClick={() => setOnly((cur) => { const n = new Set(cur); if (on) n.delete(t); else n.add(t); return n; })}>
-                <span style={{ color: tradeIcon(t).color, display: 'inline-flex' }}><TradeGlyph trade={t} size={14} /></span> {t || 'No trade'} <span className="num">{pins.filter((p) => (p.trade || '') === t).length}</span>
-              </button>
-            );
-          })}
         </div>
       )}
       {(tool !== 'view' || moving) && !draft && (
@@ -400,7 +392,7 @@ export function DrawingMarkup({ store, sheet, focus, select, trade: defaultTrade
       {listOpen && !draft && !selected && (
         <div className="markup-sheet stack" style={{ gap: 6 }}>
           <div className="row between"><strong>On this sheet</strong><button className="btn btn-sm btn-ghost" onClick={() => setListOpen(false)}>✕</button></div>
-          {hiddenCount > 0 && <span className="small muted">{hiddenCount} hidden by the filters above.</span>}
+          {hiddenCount > 0 && <span className="small muted">{hiddenCount} more for other trades{openOnly ? ' or already closed' : ''}. Pick GC to see every trade.</span>}
           <div className="pin-list">
             {listed.map((p) => (
               <button key={`${p.ref.kind}-${p.ref.id}`} className="pin-row" onClick={() => { setListOpen(false); setShown(true); setSelected(p.ref); if (zoom < 2) setZoom(2.5); requestAnimationFrame(() => centerOn(p.x, p.y)); }}>

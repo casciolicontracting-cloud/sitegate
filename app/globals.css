@@ -208,11 +208,9 @@ button.chip { cursor: pointer; }
 .markup-tools .btn { background: #1b2128; color: #e9e7e2; border-color: #333b45; min-height: 34px; }
 .trade-pick { padding-left: 6px; }
 .trade-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; padding: 10px 16px; max-height: 40vh; overflow: auto; background: #151a20; }
+.trade-grid-note { grid-column: 1 / -1; margin: 0 0 4px; color: #aab3bd; font-size: 0.8rem; }
 .trade-grid button { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--r-sm); border: 1px solid #2a323c; background: none; color: #e9e7e2; text-align: left; cursor: pointer; font-size: 0.82rem; }
 .trade-grid button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 25%, transparent); }
-.markup-filter { padding: 0 16px 10px; }
-.markup-filter .chip { display: inline-flex; align-items: center; gap: 4px; background: #1b2128; color: #cbd2da; }
-.markup-filter .chip.on { background: color-mix(in srgb, var(--accent) 30%, transparent); color: #fff; }
 .markup-hint { padding: 6px 16px; background: var(--accent); color: #fff; font-size: 0.85rem; font-weight: 600; }
 .viewer-img.adding .markup-page { cursor: crosshair; }
 .markup-page { position: relative; }
