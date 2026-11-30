@@ -14,7 +14,6 @@ import type { Deficiency, Note, Sheet } from '@/lib/types';
 import { fmtDate, PhotoGrid, toast, toastError, useFileUrl } from './ui';
 
 type Tool = 'view' | 'note' | 'question' | 'def';
-type Show = 'all' | 'open' | 'none';
 export type PinRef = { kind: 'note' | 'def'; id: string };
 type Pin = { ref: PinRef; x: number; y: number; trade: string | null; label: string; state: 'note' | 'open-q' | 'answered' | 'def-open' | 'def-fixed' | 'def-closed'; rev: string | null };
 
@@ -24,7 +23,6 @@ const HINT: Record<Exclude<Tool, 'view'>, string> = {
   question: 'Tap the spot the question is about.',
   def: 'Tap where the deficiency is.',
 };
-const SHOW_KEY = 'sitegate.pins.show';
 
 const isOpen = (p: Pin) => p.state === 'note' || p.state === 'open-q' || p.state === 'def-open' || p.state === 'def-fixed';
 
@@ -88,9 +86,9 @@ export function DrawingMarkup({ store, sheet, focus, select, trade: defaultTrade
   });
   const [tool, setTool] = useState<Tool>('view');
   const [trade, setTrade] = useState<string>(defaultTrade || 'General contractor');
-  const [show, setShowState] = useState<Show>(() => {
-    try { const v = localStorage.getItem(SHOW_KEY); return v === 'open' || v === 'none' ? v : 'all'; } catch { return 'all'; }
-  });
+  // Pins start hidden so the drawing reads clean; opening at a pin, or adding one, shows them.
+  const [shown, setShown] = useState(!!select);
+  const [openOnly, setOpenOnly] = useState(false);
   const [only, setOnly] = useState<Set<string>>(new Set()); // trades to show; empty = every trade
   const [pickTrade, setPickTrade] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -104,12 +102,13 @@ export function DrawingMarkup({ store, sheet, focus, select, trade: defaultTrade
   const [answer, setAnswer] = useState('');
   const [answering, setAnswering] = useState(false);
 
-  const setShow = (v: Show) => { setShowState(v); try { localStorage.setItem(SHOW_KEY, v); } catch { /* private mode */ } };
 
   const pins = useMemo(() => (data ? sheetPins(sheet.id, data.notes, data.defs) : []), [data, sheet.id]);
   const tradesHere = useMemo(() => [...new Set(pins.map((p) => p.trade || ''))].sort((a, b) => TRADES.indexOf(a as never) - TRADES.indexOf(b as never)), [pins]);
-  const visible = pins.filter((p) => show !== 'none' && (show === 'all' || isOpen(p)) && (!only.size || only.has(p.trade || '')));
-  const hiddenCount = pins.length - visible.length;
+  // The list follows the filters; the drawing also follows the show/hide switch.
+  const listed = pins.filter((p) => (!openOnly || isOpen(p)) && (!only.size || only.has(p.trade || '')));
+  const visible = shown ? listed : [];
+  const hiddenCount = pins.length - listed.length;
 
   const close = useCallback(() => {
     if (draft) setDraft(null);
@@ -171,7 +170,7 @@ export function DrawingMarkup({ store, sheet, focus, select, trade: defaultTrade
     if (tool === 'view') { setSelected(null); return; }
     setSelected(null);
     setDraft({ x, y });
-    if (show === 'none') setShow('all');
+    setShown(true);
   }
 
   async function saveDraft(e: React.FormEvent) {
@@ -250,13 +249,20 @@ export function DrawingMarkup({ store, sheet, focus, select, trade: defaultTrade
           <TradeBadge trade={trade} size={22} /> {tradeIcon(trade).short} ▾
         </button>
         <span className="grow" />
-        <div className="toggles" role="group" aria-label="Pins shown">
-          <button aria-pressed={show === 'all'} onClick={() => setShow('all')}>All</button>
-          <button aria-pressed={show === 'open'} onClick={() => setShow('open')}>Open</button>
-          <button aria-pressed={show === 'none'} onClick={() => setShow('none')}>Hide all</button>
-        </div>
+        <label className="switch">
+          <input type="checkbox" role="switch" checked={shown} onChange={(e) => { setShown(e.target.checked); if (!e.target.checked) setSelected(null); }} />
+          <span className="switch-track" aria-hidden="true"><span className="switch-knob" /></span>
+          <span>Show pins{pins.length ? <span className="num"> ({pins.length})</span> : null}</span>
+        </label>
+        {shown && pins.length > 0 && (
+          <label className="switch">
+            <input type="checkbox" role="switch" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
+            <span className="switch-track" aria-hidden="true"><span className="switch-knob" /></span>
+            <span>Open only</span>
+          </label>
+        )}
         {tradesHere.length > 1 && <button className="btn btn-sm" aria-expanded={filterOpen} onClick={() => setFilterOpen((v) => !v)}>Trades{only.size ? ` (${only.size})` : ''}</button>}
-        {pins.length > 0 && <button className="btn btn-sm" aria-expanded={listOpen} onClick={() => { setListOpen((v) => !v); setSelected(null); setDraft(null); }}>List <span className="num">{visible.length}</span></button>}
+        {pins.length > 0 && <button className="btn btn-sm" aria-expanded={listOpen} onClick={() => { setListOpen((v) => !v); setSelected(null); setDraft(null); }}>List <span className="num">{listed.length}</span></button>}
       </div>
 
       {pickTrade && (
@@ -284,7 +290,6 @@ export function DrawingMarkup({ store, sheet, focus, select, trade: defaultTrade
       {(tool !== 'view' || moving) && !draft && (
         <div className="markup-hint">{moving ? 'Tap the new spot for this pin.' : HINT[tool as Exclude<Tool, 'view'>]}{moving && <button className="btn-link" style={{ marginLeft: 8, color: 'inherit' }} onClick={() => setMoving(null)}>Cancel</button>}</div>
       )}
-      {show === 'none' && pins.length > 0 && <div className="markup-hint">{pins.length} pin{pins.length === 1 ? '' : 's'} hidden</div>}
 
       <div className={`viewer-img${tool !== 'view' || moving ? ' adding' : ''}`} ref={scroller}>
         {url ? (
@@ -397,8 +402,8 @@ export function DrawingMarkup({ store, sheet, focus, select, trade: defaultTrade
           <div className="row between"><strong>On this sheet</strong><button className="btn btn-sm btn-ghost" onClick={() => setListOpen(false)}>✕</button></div>
           {hiddenCount > 0 && <span className="small muted">{hiddenCount} hidden by the filters above.</span>}
           <div className="pin-list">
-            {visible.map((p) => (
-              <button key={`${p.ref.kind}-${p.ref.id}`} className="pin-row" onClick={() => { setListOpen(false); setSelected(p.ref); if (zoom < 2) setZoom(2.5); requestAnimationFrame(() => centerOn(p.x, p.y)); }}>
+            {listed.map((p) => (
+              <button key={`${p.ref.kind}-${p.ref.id}`} className="pin-row" onClick={() => { setListOpen(false); setShown(true); setSelected(p.ref); if (zoom < 2) setZoom(2.5); requestAnimationFrame(() => centerOn(p.x, p.y)); }}>
                 <span className="pin static"><TradeBadge trade={p.trade} size={26} /><PinFlag state={p.state} /></span>
                 <span className="grow stack" style={{ gap: 0, textAlign: 'left' }}>
                   <span className="small muted">{stateLabel(p.state)} · {p.trade || 'No trade'}</span>
@@ -406,7 +411,7 @@ export function DrawingMarkup({ store, sheet, focus, select, trade: defaultTrade
                 </span>
               </button>
             ))}
-            {visible.length === 0 && <span className="small muted">Nothing to show.</span>}
+            {listed.length === 0 && <span className="small muted">Nothing to show.</span>}
           </div>
         </div>
       )}
