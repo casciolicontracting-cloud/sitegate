@@ -9,7 +9,9 @@
 //   "rooms": [ { "name", "level", "kind", "scope": "house"?, "notes",
 //                "specs": [ { "category", "item", "spec", "source", "pending" } ] } ],
 //   "sheets": [ { "file", "page", "number", "title", "discipline", "revision", "topics" } ],
-//   "questions": [ { "text", "source", "to" } ]
+//   "questions": [ { "text", "source", "to", "sheet"?, "at"? } ]
+//   ("sheet" is a sheet number and "at" an [x, y] spot on it as fractions from the top-left;
+//    together they pin the question to that spot on the drawing.)
 // }
 
 import {
@@ -111,7 +113,7 @@ function cleanFeatures(raw: unknown): Partial<Features> {
 }
 
 export interface SetupSheet { file: string; page: number | null; number: string; title: string; discipline: string; revision: string; topics: string[] }
-export interface SetupQuestion { text: string; source: string; to: string }
+export interface SetupQuestion { text: string; source: string; to: string; sheet?: string; at?: [number, number] }
 
 export interface ParsedSetup {
   project: Partial<Pick<Project, 'name' | 'address' | 'municipality' | 'permit_no' | 'owner_name'>>;
@@ -161,7 +163,9 @@ export function parseSetup(text: string): ParsedSetup {
   const questions: SetupQuestion[] = (Array.isArray(raw.questions) ? raw.questions.slice(0, 100) : []).flatMap((x) => {
     const o = (typeof x === 'string' ? { text: x } : x && typeof x === 'object' ? x : {}) as Json;
     const text = str(o.text, 500);
-    return text ? [{ text, source: str(o.source, 80), to: str(o.to, 60) || 'Designer / architect' }] : [];
+    const sheet = str(o.sheet, 40);
+    const at = Array.isArray(o.at) && o.at.length === 2 && o.at.every((n) => typeof n === 'number' && n >= 0 && n <= 1) ? [o.at[0], o.at[1]] as [number, number] : undefined;
+    return text ? [{ text, source: str(o.source, 80), to: str(o.to, 60) || 'Designer / architect', ...(sheet && at ? { sheet, at } : {}) }] : [];
   });
 
   return { project, features: cleanFeatures(raw.features), rooms, sheets, questions, warnings };
@@ -262,6 +266,11 @@ export function planImport(parsed: ParsedSetup, project: Project, sheets: Sheet[
     specCount: parsed.rooms.reduce((n, r) => n + (r.specs?.length || 0), 0),
     newQuestions: parsed.questions.filter((q) => !seen.has(norm(q.text))),
   };
+}
+
+/** The sheet a setup-file question is pinned to, matched by sheet number. */
+export function questionSheet(q: SetupQuestion, sheets: Sheet[]): Sheet | undefined {
+  return q.sheet && q.at ? sheets.find((x) => x.number && norm(x.number) === norm(q.sheet!)) : undefined;
 }
 
 /** Export a project's setup as a file (round-trips through parseSetup). */

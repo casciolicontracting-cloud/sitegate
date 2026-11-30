@@ -24,6 +24,7 @@ export interface ProjectStore {
   saveInsp: (key: string, patch: Partial<Inspection>) => Promise<void>;
   addNote: (n: Partial<Note>) => Promise<void>;
   updateNote: (id: string, patch: Partial<Note>) => Promise<void>;
+  deleteNote: (id: string) => Promise<void>;
   addDef: (d: Partial<Deficiency>) => Promise<Deficiency>;
   updateDef: (id: string, patch: Partial<Deficiency>) => Promise<void>;
   /** Photos from the camera or gallery, compressed and uploaded. */
@@ -178,6 +179,12 @@ export function useProject(projectId: string): ProjectStore {
     async updateNote(id, p) {
       patch((d) => ({ ...d, notes: d.notes.map((x) => (x.id === id ? { ...x, ...p } : x)) }));
       const { error } = await supabase().from('notes').update(p).eq('id', id);
+      fail(error);
+    },
+
+    async deleteNote(id) {
+      patch((d) => ({ ...d, notes: d.notes.filter((x) => x.id !== id) }));
+      const { error } = await supabase().from('notes').delete().eq('id', id);
       fail(error);
     },
 

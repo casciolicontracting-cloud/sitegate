@@ -36,7 +36,7 @@ Reply with only one JSON object, no prose, in this shape:
      "item": what it is, short (e.g. "Floor", "Shower walls", "Vanity faucet", "Pendants over island", "Paint, walls"),
      "spec": the selection as written: product, model, colour, size, pattern, finish, mounting height (under 160 characters),
      "where": the schedule, elevation or detail reference, "" if none}; [] for other sheets,
-  "questions": up to 5 short strings naming information that is unclear, conflicting, illegible or missing that a site supervisor should raise with the designer
+  "questions": up to 5 objects {"text": short question naming information that is unclear, conflicting, illegible or missing that a site supervisor should raise with the designer, "box": the spot on the sheet it is about, or null if it is about the whole sheet}
 }
 Every "box" is [x0, y0, x1, y1] in Image 1 (the whole sheet) as fractions from 0 to 1, origin at the top-left, x to the right and y down. Make it tight around the item.
 Only report what is on the sheet. Do not judge Building Code compliance.`;
@@ -137,7 +137,13 @@ export async function POST(req: Request) {
     const code = String(o.code || '').replace(/[^0-9A-Za-z. -]/g, '').slice(0, 30).trim();
     return t && isTopic(topic) ? [{ topic, text: t, where: String(o.where || '').slice(0, 80), keep: true, ...(box ? { box } : {}), ...(code ? { code } : {}) }] : [];
   }) : [];
-  const questions = Array.isArray(parsed.questions) ? parsed.questions.slice(0, 5).map((q) => String(q).slice(0, 240)).filter(Boolean) : [];
+  // Each question keeps where on the sheet it is, when Claude gave a spot, so it can be pinned there.
+  const questions = Array.isArray(parsed.questions) ? parsed.questions.slice(0, 5).flatMap((q) => {
+    const o = (q && typeof q === 'object' ? q : { text: q }) as Json;
+    const t = String(o.text || '').slice(0, 240).trim();
+    const box = cleanBox(o.box);
+    return t ? [box ? { text: t, box } : t] : [];
+  }) : [];
   const regions = Array.isArray(parsed.regions) ? parsed.regions.slice(0, 12).flatMap((r) => {
     const o = (r || {}) as Json;
     const box = cleanBox(o.box);

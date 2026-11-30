@@ -12,7 +12,7 @@ import { newId, uploadFile } from '@/lib/supabase';
 import { aggregateFeatures } from '@/lib/status';
 import { buildPlan, DEFAULT_FEATURES, normalizeFeatures, TOPICS, TOPIC_LABEL, type Features } from '@/lib/template';
 import type { ProjectStore } from '@/lib/useProject';
-import type { Sheet } from '@/lib/types';
+import { questionBox, questionText, type Sheet } from '@/lib/types';
 import { finalizeRooms, RoomsEditor } from './Rooms';
 import { ImportSetup } from './ImportSetup';
 import { SheetViewer, StoredImage, toast, toastError } from './ui';
@@ -220,9 +220,10 @@ function ReviewStep({ store, onImported }: { store: ProjectStore; onImported: ()
       await store.updateProject({ features: { ...f, rooms, bathrooms: baths || f.bathrooms }, stage: 'active' });
       const keep = questions.filter((_, i) => keepQ[String(i)]);
       for (const { q, s } of keep) {
-        await store.addNote({ kind: 'question', body: q, task_key: 'pre-drawings', phase_key: 'pre', trade: 'Designer / architect',
-          answer: null }).catch(() => {});
-        void s;
+        // A question Claude placed on the sheet is pinned to the middle of that spot.
+        const b = questionBox(q);
+        await store.addNote({ kind: 'question', body: questionText(q), task_key: 'pre-drawings', phase_key: 'pre', trade: 'Designer / architect', answer: null,
+          ...(b ? { sheet_id: s.id, pin_x: (b[0] + b[2]) / 2, pin_y: (b[1] + b[3]) / 2, pin_rev: s.revision || null } : {}) }).catch(() => {});
       }
       store.log('plan_generated', { features: f, tasks: taskCount, inspections: inspCount });
       toast('Construction plan created.');
@@ -327,12 +328,12 @@ function ReviewStep({ store, onImported }: { store: ProjectStore; onImported: ()
       {questions.length > 0 && (
         <section className="panel-box stack">
           <h2>Questions for the designer</h2>
-          <p className="muted small">Claude flagged these as unclear or missing. Checked items are saved as open questions on the project.</p>
+          <p className="muted small">Claude flagged these as unclear or missing. Checked items are saved as open questions on the project, pinned to the spot on the sheet where Claude found them.</p>
           <div className="checks">
             {questions.map(({ q, s }, i) => (
               <label key={i} className="check">
                 <input type="checkbox" checked={!!keepQ[String(i)]} onChange={(e) => setKeepQ({ ...keepQ, [String(i)]: e.target.checked })} />
-                <span>{q} <span className="mono muted">{s.number || `${s.file_name} p.${s.page}`}</span></span>
+                <span>{questionText(q)} <span className="mono muted">{s.number || `${s.file_name} p.${s.page}`}</span>{questionBox(q) && <span className="muted small"> · pinned on the drawing</span>}</span>
               </label>
             ))}
           </div>

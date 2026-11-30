@@ -83,7 +83,7 @@ npm run dev
 
 - Invite trades and inspectors by email, with role-based permissions
 - Offline-first for site use (local cache + sync)
-- Pin notes, photos and deficiencies to locations on a sheet
+- Pin photos to locations on a sheet (notes, questions and deficiencies can already be pinned)
 - Drawing revision compare (old vs new) and automatic re-link
 - Schedule with dates and trade notifications
 - Template editor so the company's own standards become checklists

@@ -8,7 +8,9 @@ import { normalizeFeatures, roomLabel, TOPICS, TOPIC_LABEL, TRADES } from '@/lib
 import type { ProjectStore } from '@/lib/useProject';
 import type { Contact, Deficiency, Sheet } from '@/lib/types';
 import type { Nav } from './ProjectApp';
-import { fmtDate, InspPill, PhotoGrid, SheetViewer, StagedPhotos, StoredImage, toast, toastError } from './ui';
+import { fmtDate, InspPill, PhotoGrid, StagedPhotos, StoredImage, toast, toastError } from './ui';
+import { DrawingMarkup, pinCounts, type PinRef } from './DrawingMarkup';
+import { TradeBadge } from '@/lib/tradeIcons';
 
 // ---------------------------------------------------------------------------
 export function DrawingsView({ store, nav }: { store: ProjectStore; nav: Nav }) {
@@ -121,6 +123,7 @@ export function DrawingsView({ store, nav }: { store: ProjectStore; nav: Nav }) 
                     <span className="small">{s.title || <span className="muted">{s.file_name} p.{s.page}</span>}</span>
                     <div className="topic-chips">{s.topics.map((t) => <span key={t} className="chip on">{TOPIC_LABEL[t as keyof typeof TOPIC_LABEL] || t}</span>)}</div>
                     <span className="small muted num">Linked to {tasks.length} task{tasks.length === 1 ? '' : 's'}</span>
+                    <PinCounts c={pinCounts(s.id, data.notes, data.defs)} onOpen={() => setView(s)} />
                     {s.notes?.length > 0 && <details className="small"><summary>{s.notes.length} specs read from this sheet</summary><ul style={{ paddingLeft: 18, margin: '6px 0 0' }}>{s.notes.map((n, i) => <li key={i}>{n.text}{n.where ? <span className="muted"> ({n.where})</span> : null}</li>)}</ul></details>}
                     <button className="btn btn-sm" onClick={() => setEdit(s.id)}>Edit / revise</button>
                   </>
@@ -130,10 +133,28 @@ export function DrawingsView({ store, nav }: { store: ProjectStore; nav: Nav }) 
           );
         })}
       </div>
-      {view && <SheetViewer path={view.image_path} title={`${view.number} ${view.title}`} onClose={() => setView(null)} />}
+      {view && <DrawingMarkup store={store} sheet={data.sheets.find((x) => x.id === view.id) || view} onOpenTask={(k) => { setView(null); nav.openTask(k); }} onClose={() => setView(null)} />}
       {sheets.length === 0 && <div className="empty">No sheets yet. Add the drawing set to link tasks to drawings.</div>}
     </div>
   );
+}
+
+/** Pins on a sheet card: open questions, notes, open deficiencies. */
+function PinCounts({ c, onOpen }: { c: ReturnType<typeof pinCounts>; onOpen: () => void }) {
+  if (!c.total) return <button className="btn-link small" style={{ alignSelf: 'flex-start' }} onClick={onOpen}>Open to add notes and questions</button>;
+  return (
+    <button className="pin-counts btn-link small" style={{ textDecoration: 'none' }} onClick={onOpen} aria-label="Open the sheet with its pins">
+      {c.questions > 0 && <span className="pill warn">{c.questions} open question{c.questions === 1 ? '' : 's'}</span>}
+      {c.defs > 0 && <span className="pill bad">{c.defs} deficienc{c.defs === 1 ? 'y' : 'ies'}</span>}
+      {c.notes > 0 && <span className="pill lock">{c.notes} note{c.notes === 1 ? '' : 's'}</span>}
+    </button>
+  );
+}
+
+/** Opens a sheet at a pinned note or deficiency, from a list. */
+function useOpenPin() {
+  const [at, setAt] = useState<{ sheet: Sheet; select: PinRef } | null>(null);
+  return { at, open: (sheet: Sheet | undefined, select: PinRef) => sheet && setAt({ sheet, select }), close: () => setAt(null) };
 }
 
 // ---------------------------------------------------------------------------
@@ -173,6 +194,7 @@ export function InspectionsView({ store, nav }: { store: ProjectStore; nav: Nav 
 // ---------------------------------------------------------------------------
 export function DeficienciesView({ store, nav }: { store: ProjectStore; nav: Nav }) {
   const { data, plan, userId } = store;
+  const pin = useOpenPin();
   const [filter, setFilter] = useState<'open' | 'all'>('open');
   const [title, setTitle] = useState('');
   const [trade, setTrade] = useState('');
@@ -263,6 +285,7 @@ export function DeficienciesView({ store, nav }: { store: ProjectStore; nav: Nav
                   <span className="s">
                     {[d.phase_key && plan.byPhase[d.phase_key]?.name, d.trade, d.due_on && `due ${fmtDate(d.due_on)}`, `logged ${fmtDate(d.created_at)}`].filter(Boolean).join(' · ')}
                     {d.task_key && plan.tasks[d.task_key] && <> · <button className="btn-link" onClick={() => nav.openTask(d.task_key!)}>{plan.tasks[d.task_key].name}</button></>}
+                    {d.sheet_id && <OnDrawing sheet={data.sheets.find((x) => x.id === d.sheet_id)} onOpen={(sh) => pin.open(sh, { kind: 'def', id: d.id })} />}
                   </span>
                   <PhotoGrid small paths={d.photos || []} title={`Deficiency: ${d.title}`}
                     onAdd={(f) => store.addDefPhotos(d.id, f)} onDelete={(p) => store.deleteDefPhoto(d.id, p)} />
@@ -277,13 +300,20 @@ export function DeficienciesView({ store, nav }: { store: ProjectStore; nav: Nav
           </div>
         </section>
       ))}
+      {pin.at && <DrawingMarkup store={store} sheet={pin.at.sheet} select={pin.at.select} onOpenTask={(k) => { pin.close(); nav.openTask(k); }} onClose={pin.close} />}
     </div>
   );
 }
 
+function OnDrawing({ sheet, onOpen }: { sheet: Sheet | undefined; onOpen: (s: Sheet) => void }) {
+  if (!sheet) return null;
+  return <> · <button className="btn-link" onClick={() => onOpen(sheet)}>On drawing {sheet.number || `p.${sheet.page}`}</button></>;
+}
+
 // ---------------------------------------------------------------------------
 export function NotesView({ store, nav }: { store: ProjectStore; nav: Nav }) {
-  const { data, plan } = store;
+  const { data, plan, userId } = store;
+  const pin = useOpenPin();
   const [trade, setTrade] = useState('');
   const [answering, setAnswering] = useState<string | null>(null);
   const [answer, setAnswer] = useState('');
@@ -296,16 +326,18 @@ export function NotesView({ store, nav }: { store: ProjectStore; nav: Nav }) {
 
   const row = (n: (typeof notes)[number]) => (
     <div key={n.id} className="item" style={{ cursor: 'default', alignItems: 'flex-start' }}>
-      {n.kind === 'question' && <span className={`pill ${n.answer ? 'ok' : 'warn'}`}>{n.answer ? 'Answered' : 'Open'}</span>}
+      <TradeBadge trade={n.trade} size={28} />
       <div className="grow stack" style={{ gap: 4 }}>
+        {n.kind === 'question' && <span className={`pill ${n.answer ? 'ok' : 'warn'}`} style={{ alignSelf: 'flex-start' }}>{n.answer ? 'Answered' : 'Open'}</span>}
         <span>{n.body}</span>
         <span className="s">
           {[n.trade, who(n.created_by), fmtDate(n.created_at)].filter(Boolean).join(' · ')}
           {n.task_key && plan.tasks[n.task_key] && <> · <button className="btn-link" onClick={() => nav.openTask(n.task_key!)}>{plan.tasks[n.task_key].name}</button></>}
+          {n.sheet_id && <OnDrawing sheet={data.sheets.find((x) => x.id === n.sheet_id)} onOpen={(sh) => pin.open(sh, { kind: 'note', id: n.id })} />}
         </span>
-        {n.answer && <span className="small"><strong>Answer:</strong> {n.answer}</span>}
+        {n.answer && <span className="small"><strong>Answer:</strong> {n.answer}{n.answered_at && <span className="muted"> · {who(n.answered_by || null)}, {fmtDate(n.answered_at)}</span>}</span>}
         {n.kind === 'question' && !n.answer && (answering === n.id ? (
-          <form className="row" onSubmit={(e) => { e.preventDefault(); if (!answer.trim()) return; store.updateNote(n.id, { answer: answer.trim() }).catch(toastError); setAnswering(null); setAnswer(''); }}>
+          <form className="row" onSubmit={(e) => { e.preventDefault(); if (!answer.trim()) return; store.updateNote(n.id, { answer: answer.trim(), answered_by: userId, answered_at: new Date().toISOString() }).catch(toastError); setAnswering(null); setAnswer(''); }}>
             <input id={`ans-${n.id}`} type="text" style={{ flex: 1, minWidth: 180 }} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Designer's answer" />
             <button className="btn btn-sm">Save</button>
           </form>
@@ -322,9 +354,10 @@ export function NotesView({ store, nav }: { store: ProjectStore; nav: Nav }) {
           <option value="">All trades</option>{trades.map((t) => <option key={t}>{t}</option>)}
         </select>
       </div>
-      <p className="muted small" style={{ maxWidth: '65ch' }}>Add notes from any task. Questions track drawing clarifications (RFIs) until the answer is recorded; problems with the work belong in Deficiencies.</p>
+      <p className="muted small" style={{ maxWidth: '65ch' }}>Add notes from any task, or pin them to a spot on a drawing (open a sheet on the Drawings tab). Questions track drawing clarifications (RFIs) until the answer is recorded; problems with the work belong in Deficiencies.</p>
       <section className="stack"><h2>Questions for the designer</h2><div className="list">{questions.length ? questions.map(row) : <div className="empty">No questions.</div>}</div></section>
-      <section className="stack"><h2>Trade notes</h2><div className="list">{tradeNotes.length ? tradeNotes.map(row) : <div className="empty">No notes yet. Open a task to add one.</div>}</div></section>
+      <section className="stack"><h2>Trade notes</h2><div className="list">{tradeNotes.length ? tradeNotes.map(row) : <div className="empty">No notes yet. Open a task or a drawing to add one.</div>}</div></section>
+      {pin.at && <DrawingMarkup store={store} sheet={pin.at.sheet} select={pin.at.select} onOpenTask={(k) => { pin.close(); nav.openTask(k); }} onClose={pin.close} />}
     </div>
   );
 }

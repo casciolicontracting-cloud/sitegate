@@ -58,7 +58,7 @@ export interface Sheet {
   revision: string;
   topics: string[];
   notes: SheetNote[];
-  questions: string[];
+  questions: SheetQuestion[];
   features: Partial<Features>;
   rooms: SheetRoom[];
   regions: SheetRegion[];
@@ -115,8 +115,15 @@ export interface Note {
   kind: 'note' | 'question';
   body: string;
   answer: string | null;
+  answered_by?: string | null;
+  answered_at?: string | null;
   created_by: string | null;
   created_at: string;
+  // Pinned to a spot on a sheet (migration 0007); null when not on a drawing.
+  sheet_id?: string | null;
+  pin_x?: number | null;
+  pin_y?: number | null;
+  pin_rev?: string | null;
 }
 
 export interface Deficiency {
@@ -134,7 +141,16 @@ export interface Deficiency {
   created_at: string;
   closed_by: string | null;
   closed_at: string | null;
+  sheet_id?: string | null;
+  pin_x?: number | null;
+  pin_y?: number | null;
+  pin_rev?: string | null;
 }
+
+/** A question Claude raised while reading a sheet, optionally with where on the sheet it is. */
+export type SheetQuestion = string | { text: string; box?: Box };
+export const questionText = (q: SheetQuestion) => (typeof q === 'string' ? q : q.text);
+export const questionBox = (q: SheetQuestion): Box | undefined => (typeof q === 'string' ? undefined : q.box);
 
 export interface Profile {
   id: string;

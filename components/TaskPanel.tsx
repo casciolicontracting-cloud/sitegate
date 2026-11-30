@@ -8,7 +8,8 @@ import type { ProjectStore } from '@/lib/useProject';
 import type { Inspection, InspStatus, Sheet } from '@/lib/types';
 import type { Nav } from './ProjectApp';
 import { ClauseChips, ClauseList, ClauseViewer } from './CodeRefs';
-import { DrawingCrop, fmtDate, InspPill, PhotoGrid, SheetViewer, StagedPhotos, TaskPill, toast, toastError, today } from './ui';
+import { DrawingCrop, fmtDate, InspPill, PhotoGrid, StagedPhotos, TaskPill, toast, toastError, today } from './ui';
+import { DrawingMarkup, type PinRef } from './DrawingMarkup';
 
 function Drawer({ title, sub, pill, onClose, children }: { title: string; sub: string; pill: React.ReactNode; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
@@ -58,7 +59,7 @@ function CodeList({ codes }: { codes: string[] }) {
 
 export function TaskPanel({ store, nav, taskKey, onClose }: { store: ProjectStore; nav: Nav; taskKey: string; onClose: () => void }) {
   const { data, plan, engine, userId } = store;
-  const [viewSheet, setViewSheet] = useState<{ sheet: Sheet; focus?: Box } | null>(null);
+  const [viewSheet, setViewSheet] = useState<{ sheet: Sheet; focus?: Box; select?: PinRef } | null>(null);
   const [noteText, setNoteText] = useState('');
   const [noteKind, setNoteKind] = useState<'note' | 'question'>('note');
   const [defTitle, setDefTitle] = useState('');
@@ -79,6 +80,10 @@ export function TaskPanel({ store, nav, taskKey, onClose }: { store: ProjectStor
   const issues = engine.completeIssues(t);
   const revised = engine.revisedSince(t);
   const notes = data.notes.filter((n) => n.task_key === taskKey);
+  // Notes and questions for this trade pinned on this task's drawings from elsewhere.
+  const linkedIds = new Set(engine.linkedSheets(t).map((s) => s.id));
+  const pinnedForTrade = data.notes.filter((n) => n.task_key !== taskKey && n.trade === t.trade && n.sheet_id && linkedIds.has(n.sheet_id) && !(n.kind === 'question' && n.answer));
+  const sheetOf = (id: string | null | undefined) => data.sheets.find((s) => s.id === id);
   const defs = data.defs.filter((d) => d.task_key === taskKey);
   const contacts = data.contacts.filter((c) => c.trade === t.trade);
   const checks = st?.checks || {};
@@ -278,10 +283,21 @@ export function TaskPanel({ store, nav, taskKey, onClose }: { store: ProjectStor
             <span className="small muted">{n.kind === 'question' ? 'Question' : 'Note'} · {who(n.created_by)} · {fmtDate(n.created_at)}</span>
             <span>{n.body}</span>
             {n.answer && <span className="small"><strong>Answer:</strong> {n.answer}</span>}
+            {sheetOf(n.sheet_id) && <button className="btn-link small" style={{ alignSelf: 'flex-start' }} onClick={() => setViewSheet({ sheet: sheetOf(n.sheet_id)!, select: { kind: 'note', id: n.id } })}>On drawing {sheetOf(n.sheet_id)!.number}</button>}
           </div>
         ))}
+        {pinnedForTrade.length > 0 && (
+          <div className="ref">
+            <span className="small muted">Pinned for {t.trade.toLowerCase()} on these drawings</span>
+            {pinnedForTrade.map((n) => (
+              <button key={n.id} className="btn-link small" style={{ textAlign: 'left' }} onClick={() => setViewSheet({ sheet: sheetOf(n.sheet_id)!, select: { kind: 'note', id: n.id } })}>
+                {n.kind === 'question' ? 'Open question' : 'Note'} on {sheetOf(n.sheet_id)!.number}: {n.body}
+              </button>
+            ))}
+          </div>
+        )}
         <form className="stack" onSubmit={addNote}>
-          <textarea id={`note-${taskKey}`} placeholder={`Note for ${t.trade.toLowerCase()}, or a question for the designer`} value={noteText} onChange={(e) => setNoteText(e.target.value)} />
+          <textarea id={`note-${taskKey}`} placeholder={`Note for ${t.trade.toLowerCase()}, or a question for the designer. To pin one to a spot, open a drawing above.`} value={noteText} onChange={(e) => setNoteText(e.target.value)} />
           <div className="row">
             <div className="toggles">
               <button type="button" aria-pressed={noteKind === 'note'} onClick={() => setNoteKind('note')}>Note</button>
@@ -302,7 +318,9 @@ export function TaskPanel({ store, nav, taskKey, onClose }: { store: ProjectStor
 
       {clause && <ClauseViewer id={clause} onClose={() => setClause(null)} />}
       {viewSheet && (
-        <SheetViewer path={viewSheet.sheet.image_path} title={`${viewSheet.sheet.number} ${viewSheet.sheet.title}`} focus={viewSheet.focus} onClose={() => setViewSheet(null)} />
+        <DrawingMarkup store={store} sheet={sheetOf(viewSheet.sheet.id) || viewSheet.sheet} focus={viewSheet.focus} select={viewSheet.select}
+          trade={t.trade} taskKey={taskKey} phaseKey={t.phase}
+          onOpenTask={(k) => { setViewSheet(null); if (k !== taskKey) nav.openTask(k); }} onClose={() => setViewSheet(null)} />
       )}
     </Drawer>
   );

@@ -4,7 +4,7 @@
 // designer questions from one SiteGate setup file. Shows exactly what will change before saving.
 
 import { useState } from 'react';
-import { parseSetup, planImport, type ImportPlan, type ParsedSetup } from '@/lib/setupFile';
+import { parseSetup, planImport, questionSheet, type ImportPlan, type ParsedSetup } from '@/lib/setupFile';
 import type { ProjectStore } from '@/lib/useProject';
 import type { Project } from '@/lib/types';
 import { toast, toastError } from './ui';
@@ -34,8 +34,12 @@ export function ImportSetup({ store, onDone, label = 'Import setup file' }: { st
       const details = Object.fromEntries(Object.entries(plan.projectPatch).filter(([k]) => !cur[k as keyof Project])) as Partial<Project>;
       await store.updateProject({ ...details, features: plan.features });
       for (const u of plan.sheetUpdates) await store.upsertSheet({ ...u.sheet, ...u.patch });
+      // Sheet numbers may have just been filled in above, so match pins against the updated sheets.
+      const sheetsNow = data!.sheets.map((s) => ({ ...s, ...plan.sheetUpdates.find((u) => u.sheet.id === s.id)?.patch }));
       for (const q of plan.newQuestions) {
-        await store.addNote({ kind: 'question', body: q.source ? `${q.text} (${q.source})` : q.text, task_key: 'pre-drawings', phase_key: 'pre', trade: q.to, answer: null });
+        const sh = questionSheet(q, sheetsNow);
+        await store.addNote({ kind: 'question', body: q.source ? `${q.text} (${q.source})` : q.text, task_key: 'pre-drawings', phase_key: 'pre', trade: q.to, answer: null,
+          ...(sh && q.at ? { sheet_id: sh.id, pin_x: q.at[0], pin_y: q.at[1], pin_rev: sh.revision || null } : {}) });
       }
       store.log('setup_imported', { rooms: parsed.rooms.length, specs: plan.specCount, sheets: plan.sheetUpdates.length, questions: plan.newQuestions.length });
       toast(`Imported ${parsed.rooms.length} room${parsed.rooms.length === 1 ? '' : 's'} and ${plan.specCount} spec${plan.specCount === 1 ? '' : 's'}.`);
