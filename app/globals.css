@@ -27,16 +27,8 @@
   --r-sm: 4px;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0e0e0e; --surface: #141414; --sunk: #1c1c1c; --ink: #f2f0ed; --muted: #9a958e; --line: #2a2a2a;
-    --primary: #f2f0ed; --primary-ink: #0e0e0e; --accent: #f2f0ed; --accent-ink: #0e0e0e; --taupe: #bfae95;
-    --blue: #9fb2c8; --ok: #86b391; --warn: #dba85a; --bad: #e07a6e; --lock: #6c6862;
-    --shadow: 0 2px 6px rgb(0 0 0 / 0.4), 0 24px 60px rgb(0 0 0 / 0.5);
-    --card: none;
-    color-scheme: dark;
-  }
-}
+/* Always light: the app stays white whatever the phone's dark mode setting. */
+html { color-scheme: only light; background: #ffffff; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
