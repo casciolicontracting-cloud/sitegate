@@ -27,9 +27,8 @@ export interface Nav {
 // Top-level sections; a section with more than one page shows them as a second row.
 const GROUPS: Array<{ label: string; tabs: Array<[Tab, string]> }> = [
   { label: 'Today', tabs: [['today', 'Today']] },
-  { label: 'Plan', tabs: [['flow', 'Plan']] },
+  { label: 'Plan', tabs: [['flow', 'Phases'], ['demo', 'Demo']] },
   { label: 'Client', tabs: [['client', 'Client']] },
-  { label: 'Demo', tabs: [['demo', 'Demo']] },
   { label: 'Drawings', tabs: [['drawings', 'Sheets'], ['rooms', 'Rooms']] },
   { label: 'Site log', tabs: [['inspections', 'Inspections'], ['deficiencies', 'Deficiencies'], ['notes', 'Notes & questions']] },
   { label: 'Progress', tabs: [['gantt', 'Gantt chart'], ['timeline', 'Timeline'], ['photos', 'Photos']] },
