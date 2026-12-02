@@ -104,11 +104,12 @@ export const DEFAULT_FEATURES: Features = {
 };
 
 export const TRADES = [
-  'General contractor', 'Surveyor', 'Excavator', 'Concrete / foundation', 'Waterproofing', 'Framer', 'Roofer',
+  'General contractor', 'Demolition contractor', 'Surveyor', 'Excavator', 'Concrete / foundation', 'Waterproofing', 'Framer', 'Roofer',
   'Windows & doors', 'HVAC', 'Plumber', 'Electrician', 'Gas fitter', 'Insulation', 'Drywall', 'Masonry', 'Stucco',
   'Siding', 'Metal work (soffit, fascia, eaves)', 'Stairs & railings', 'Tile', 'Cabinets & counters', 'Flooring',
   'Trim & doors', 'Painter', 'Landscaping / grading', 'Septic installer', 'Energy advisor', 'Engineer',
   'Municipal building inspector', 'ESA inspector', 'Designer / architect', 'Owner',
+  'Municipal building department', 'Hydro utility', 'Gas utility', 'Water & sewer (municipal)', 'Telecom provider',
 ] as const;
 
 export type Authority = 'Municipal' | 'ESA' | 'TSSA contractor' | 'Engineer' | 'Energy advisor' | 'Health unit / municipality';

@@ -72,6 +72,32 @@ export async function compressPhoto(file: File, max = 2048, quality = 0.85): Pro
   return file;
 }
 
+const DOC_TYPES: Record<string, string> = {
+  pdf: 'application/pdf', doc: 'application/msword', xls: 'application/vnd.ms-excel', csv: 'text/csv',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+export const DOC_ACCEPT = 'image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv';
+
+/**
+ * Upload quotes, reports and photos under a folder. Photos are shrunk like site photos;
+ * PDFs, Word, Excel and CSV files go up as they are. Returns a FileRef for each.
+ */
+export async function uploadDocs(folder: string, files: File[]): Promise<Array<{ path: string; name: string; type: string; size: number; uploaded_at: string }>> {
+  const out = [];
+  for (const f of files) {
+    const ext = (f.name.split('.').pop() || '').toLowerCase();
+    const isDoc = !!DOC_TYPES[ext];
+    if (!isDoc && !f.type.startsWith('image/') && !/^(heic|heif)$/.test(ext)) {
+      throw new Error(`${f.name}: attach a PDF, photo, Word, Excel or CSV file.`);
+    }
+    const blob = isDoc ? new Blob([f], { type: DOC_TYPES[ext] }) : await compressPhoto(f);
+    const path = await uploadFile(`${folder}/${newId()}.${isDoc ? ext : 'jpg'}`, blob);
+    out.push({ path, name: isDoc ? f.name : f.name.replace(/\.[^.]+$/, '') + '.jpg', type: blob.type, size: blob.size, uploaded_at: new Date().toISOString() });
+  }
+  return out;
+}
+
 /** Upload site photos under a folder; returns their storage paths in the same order. */
 export async function uploadPhotos(folder: string, files: File[]): Promise<string[]> {
   const out: string[] = [];
