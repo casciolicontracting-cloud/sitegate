@@ -10,9 +10,11 @@ import { InspPanel, TaskPanel } from './TaskPanel';
 import { ContactsView, DeficienciesView, DrawingsView, InspectionsView, NotesView } from './Registers';
 import { GanttView, PhotosView, TimelineView } from './Progress';
 import { RoomsView } from './RoomsView';
-import { Mark } from './ui';
+import { ClientView } from './ClientView';
+import { DemoView } from './DemoView';
+import { Wordmark } from './ui';
 
-export type Tab = 'today' | 'flow' | 'gantt' | 'timeline' | 'photos' | 'drawings' | 'rooms' | 'inspections' | 'deficiencies' | 'notes' | 'contacts';
+export type Tab = 'today' | 'flow' | 'client' | 'demo' | 'gantt' | 'timeline' | 'photos' | 'drawings' | 'rooms' | 'inspections' | 'deficiencies' | 'notes' | 'contacts';
 
 export interface Nav {
   tab: Tab;
@@ -22,11 +24,21 @@ export interface Nav {
   openInsp: (key: string) => void;
 }
 
-const TABS: Array<[Tab, string]> = [
-  ['today', 'Today'], ['flow', 'Plan'], ['gantt', 'Gantt chart'], ['timeline', 'Timeline'], ['photos', 'Photos'],
-  ['drawings', 'Drawings'], ['rooms', 'Rooms'], ['inspections', 'Inspections'],
-  ['deficiencies', 'Deficiencies'], ['notes', 'Notes & questions'], ['contacts', 'Contacts'],
+// Top-level sections; a section with more than one page shows them as a second row.
+const GROUPS: Array<{ label: string; tabs: Array<[Tab, string]> }> = [
+  { label: 'Today', tabs: [['today', 'Today']] },
+  { label: 'Plan', tabs: [['flow', 'Plan'], ['demo', 'Demo']] }, // Demo opens from its phase on the plan
+  { label: 'Client relations', tabs: [['client', 'Client relations']] },
+  { label: 'Drawings', tabs: [['drawings', 'Sheets'], ['rooms', 'Rooms']] },
+  { label: 'Site log', tabs: [['inspections', 'Inspections'], ['deficiencies', 'Deficiencies'], ['notes', 'Notes & questions']] },
+  { label: 'Schedule', tabs: [['gantt', 'Gantt chart'], ['timeline', 'Timeline']] },
+  { label: 'Photos', tabs: [['photos', 'Photos']] },
+  { label: 'Contacts', tabs: [['contacts', 'Contacts']] },
 ];
+const TABS = GROUPS.flatMap((g) => g.tabs);
+const groupOf = (t: Tab) => GROUPS.find((g) => g.tabs.some(([k]) => k === t))!;
+/** Pages shown as sub-tabs (Demo is reached from its phase on the plan instead). */
+const subTabs = (t: Tab) => groupOf(t).tabs.filter(([k]) => k !== 'demo');
 
 export function ProjectApp({ id }: { id: string }) {
   const store = useProject(id);
@@ -61,7 +73,8 @@ export function ProjectApp({ id }: { id: string }) {
     <>
       <header className="topbar">
         <div className="wrap">
-          <Link href="/" className="brand" aria-label="All projects"><Mark /></Link>
+          <Link href="/" className="brand" aria-label="All projects"><Wordmark small /></Link>
+          <span className="topbar-rule" aria-hidden="true" />
           <span className="proj grow">{data?.project.name || 'Loading…'}</span>
           {active && engine && <span className="small num" style={{ opacity: 0.8 }}>{engine.projectProgress().pct}% complete</span>}
         </div>
@@ -69,7 +82,23 @@ export function ProjectApp({ id }: { id: string }) {
       {active && (
         <nav className="tabs" aria-label="Project sections">
           <div className="wrap" role="tablist">
-            {TABS.map(([k, label]) => (
+            {GROUPS.map((g) => {
+              const on = g === groupOf(tab);
+              const count = g.tabs.reduce((n, [k]) => n + (k === 'deficiencies' ? openDefs : k === 'notes' ? openQs : 0), 0);
+              return (
+                <button key={g.label} role="tab" aria-selected={on} onClick={() => nav.go(on ? tab : g.tabs[0][0])}>
+                  {g.label}
+                  {count > 0 && <span className="count num">{count}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+      {active && subTabs(tab).length > 1 && (
+        <div className="wrap subtabs-wrap">
+          <div className="subtabs" role="tablist" aria-label={groupOf(tab).label}>
+            {subTabs(tab).map(([k, label]) => (
               <button key={k} role="tab" aria-selected={tab === k} onClick={() => nav.go(k)}>
                 {label}
                 {k === 'deficiencies' && openDefs > 0 && <span className="count num">{openDefs}</span>}
@@ -77,7 +106,7 @@ export function ProjectApp({ id }: { id: string }) {
               </button>
             ))}
           </div>
-        </nav>
+        </div>
       )}
       <main className="wrap">
         {store.loading && !data && <div className="empty">Loading project…</div>}
@@ -87,6 +116,8 @@ export function ProjectApp({ id }: { id: string }) {
           <>
             {tab === 'today' && <Today store={store} nav={nav} />}
             {tab === 'flow' && (phase && plan.byPhase[phase] ? <PhaseView store={store} nav={nav} phaseId={phase} /> : <FlowChart store={store} nav={nav} />)}
+            {tab === 'client' && <ClientView store={store} />}
+            {tab === 'demo' && <DemoView store={store} nav={nav} />}
             {tab === 'gantt' && <GanttView store={store} nav={nav} />}
             {tab === 'timeline' && <TimelineView store={store} nav={nav} />}
             {tab === 'photos' && <PhotosView store={store} nav={nav} />}

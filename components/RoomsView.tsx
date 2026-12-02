@@ -14,7 +14,7 @@ import type { ProjectStore } from '@/lib/useProject';
 import type { Nav } from './ProjectApp';
 import { ImportSetup } from './ImportSetup';
 import { finalizeRooms, RoomsEditor } from './Rooms';
-import { Meter, toast, toastError } from './ui';
+import { Fold, Meter, toast, toastError } from './ui';
 
 export function RoomsView({ store, nav }: { store: ProjectStore; nav: Nav }) {
   const { data, engine } = store;
@@ -100,8 +100,9 @@ export function RoomsView({ store, nav }: { store: ProjectStore; nav: Nav }) {
       ) : (
         <>
           <input id="room-search" type="text" placeholder="Search rooms and specs (e.g. faucet, ensuite, tile)" value={q} onChange={(e) => setQ(e.target.value)} />
-          <div className="room-cards">
-            {shown.map((r) => <RoomCard key={r.id} room={r} store={store} nav={nav} filter={needle ? (s) => matches(r, s) || matches(r) : undefined} />)}
+          <div className="fold-list">
+            {/* Rooms start closed; a search opens the rooms it finds. */}
+            {shown.map((r) => <RoomCard key={`${r.id}${needle ? ':q' : ''}`} room={r} store={store} nav={nav} open={!!needle} filter={needle ? (s) => matches(r, s) || matches(r) : undefined} />)}
             {shown.length === 0 && <div className="empty">Nothing matches “{q}”.</div>}
           </div>
         </>
@@ -110,21 +111,16 @@ export function RoomsView({ store, nav }: { store: ProjectStore; nav: Nav }) {
   );
 }
 
-function RoomCard({ room: r, store, nav, filter }: { room: Room; store: ProjectStore; nav: Nav; filter?: (s: RoomSpec) => boolean }) {
+function RoomCard({ room: r, store, nav, filter, open }: { room: Room; store: ProjectStore; nav: Nav; filter?: (s: RoomSpec) => boolean; open?: boolean }) {
   const engine = store.engine!;
   const prog = engine.roomProgress(r.id);
   const specs = (r.specs || []).filter((s) => !filter || filter(s));
   const pending = (r.specs || []).filter((s) => s.pending).length;
   const byCat = SPEC_CATEGORIES.map((c) => [c, specs.filter((s) => s.category === c)] as const).filter(([, list]) => list.length);
   return (
-    <section className="panel-box stack room-card">
-      <div className="row between" style={{ alignItems: 'flex-start' }}>
-        <div className="stack" style={{ gap: 2 }}>
-          <h3>{r.scope === 'house' ? 'Whole house' : r.name}</h3>
-          <span className="small muted">{r.scope === 'house' ? 'Applies throughout' : [r.level, ROOM_KIND_LABEL[r.kind]].filter(Boolean).join(' · ')}</span>
-        </div>
-        {pending > 0 && <span className="pill warn">{pending} pending</span>}
-      </div>
+    <Fold className="room-fold" open={open}
+      title={<><span className="t">{r.scope === 'house' ? 'Whole house' : r.name}</span><span className="s">{r.scope === 'house' ? 'Applies throughout' : [r.level, ROOM_KIND_LABEL[r.kind]].filter(Boolean).join(' · ')}</span></>}
+      meta={<>{pending > 0 && <span className="pill warn">{pending} pending</span>}{prog.total > 0 && <span className="small muted num">{prog.done}/{prog.total}</span>}</>}>
       {prog.total > 0 && (
         <div className="stack" style={{ gap: 4 }}>
           <Meter pct={prog.pct} />
@@ -160,6 +156,6 @@ function RoomCard({ room: r, store, nav, filter }: { room: Room; store: ProjectS
           </div>
         </details>
       )}
-    </section>
+    </Fold>
   );
 }

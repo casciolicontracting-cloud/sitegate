@@ -8,7 +8,7 @@ import type { ProjectStore } from '@/lib/useProject';
 import type { Inspection, InspStatus, Sheet } from '@/lib/types';
 import type { Nav } from './ProjectApp';
 import { ClauseChips, ClauseList, ClauseViewer } from './CodeRefs';
-import { DrawingCrop, fmtDate, InspPill, PhotoGrid, StagedPhotos, TaskPill, toast, toastError, today } from './ui';
+import { DrawingCrop, Fold, fmtDate, InspPill, PhotoGrid, StagedPhotos, TaskPill, toast, toastError, today } from './ui';
 import { DrawingMarkup, type PinRef } from './DrawingMarkup';
 
 function Drawer({ title, sub, pill, onClose, children }: { title: string; sub: string; pill: React.ReactNode; onClose: () => void; children: React.ReactNode }) {
@@ -54,6 +54,17 @@ function CodeList({ codes }: { codes: string[] }) {
       })}
       <p className="small muted">References point to where a requirement lives in the {OBC_EDITION} and related regulations. Confirm the exact requirement in the current text; approved drawings and manufacturer instructions may be stricter.</p>
     </>
+  );
+}
+
+/** Building code references, folded closed so the task stays uncluttered. */
+function CodeFold({ clauses, codes, onOpen, edition }: { clauses: string[]; codes: string[]; onOpen: (id: string) => void; edition: string }) {
+  const n = clauses.length + codes.filter((c) => codeRef(c)).length;
+  return (
+    <Fold className="code-fold" title="Building code references" meta={n ? <span className="small muted num">{n}</span> : null}>
+      <ClauseList ids={clauses} onOpen={onOpen} edition={edition} />
+      <CodeList codes={codes} />
+    </Fold>
   );
 }
 
@@ -207,30 +218,28 @@ export function TaskPanel({ store, nav, taskKey, onClose }: { store: ProjectStor
       <section>
         <div className="section-head" style={{ margin: 0 }}><h3>Checklist</h3><span className="small muted num">{engine.checksDone(t)}/{t.checks.length}</span></div>
         <div className="checks">{t.checks.filter((c) => !c.group).map(checkRow)}</div>
-        {t.groups.map((g) => {
+        {t.groups.length > 0 && <div className="fold-list room-folds">{t.groups.map((g) => {
           const items = t.checks.filter((c) => c.group === g.id);
           const done = engine.checksDone(t, g.id);
           const sheet = engine.sheetById(g.room.sheet);
           return (
-            <div key={g.id} className="room-group">
-              <div className="room-group-head">
-                <div className="stack" style={{ gap: 2 }}>
-                  <h4>{g.label}</h4>
-                  <span className="small muted num">{done}/{items.length}</span>
-                </div>
-                <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-                  {sheet && g.room.box && (
+            <Fold key={g.id} className="room-fold"
+              title={<span className="t">{g.label}</span>}
+              meta={<span className={`small num ${done === items.length ? '' : 'muted'}`}>{done === items.length ? '✓ ' : ''}{done}/{items.length}</span>}>
+              {((sheet && g.room.box) || (!verified && done < items.length)) && (
+                <div className="row between" style={{ gap: 8 }}>
+                  {sheet && g.room.box ? (
                     <span className="room-thumb"><DrawingCrop path={sheet.image_path} box={g.room.box} label={sheet.number || 'Plan'} onOpen={() => open(sheet, g.room.box)} /></span>
-                  )}
+                  ) : <span />}
                   {!verified && done < items.length && (
                     <button className="btn btn-sm" onClick={() => setChecks(items.map((c) => c.id), true)}>Room done</button>
                   )}
                 </div>
-              </div>
+              )}
               <div className="checks">{items.map(checkRow)}</div>
-            </div>
+            </Fold>
           );
-        })}
+        })}</div>}
       </section>
 
       <section>
@@ -239,11 +248,7 @@ export function TaskPanel({ store, nav, taskKey, onClose }: { store: ProjectStor
           onAdd={(files) => store.addTaskPhotos(taskKey, files)} onDelete={(p) => store.deleteTaskPhoto(taskKey, p)} />
       </section>
 
-      <section>
-        <h3>Code and standards</h3>
-        <ClauseList ids={taskClauseIds(t)} onOpen={setClause} edition={data.project.code_edition} />
-        <CodeList codes={t.codes} />
-      </section>
+      <CodeFold clauses={taskClauseIds(t)} codes={t.codes} onOpen={setClause} edition={data.project.code_edition} />
 
       <section>
         <h3>Responsible trade</h3>
@@ -375,11 +380,7 @@ export function InspPanel({ store, nav, inspKey, onClose }: { store: ProjectStor
           {s !== 'pending' && <button className="btn btn-ghost" onClick={() => set('pending').catch(toastError)}>Reset</button>}
         </div>
       </section>
-      <section>
-        <h3>Code and standards</h3>
-        <ClauseList ids={i.clauses} onOpen={setClause} edition={data.project.code_edition} />
-        <CodeList codes={i.codes} />
-      </section>
+      <CodeFold clauses={i.clauses} codes={i.codes} onOpen={setClause} edition={data.project.code_edition} />
       {clause && <ClauseViewer id={clause} onClose={() => setClause(null)} />}
     </Drawer>
   );

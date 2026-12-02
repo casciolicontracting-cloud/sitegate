@@ -1,13 +1,14 @@
 'use client';
 
 import { FLOW_ROWS, type PlanPhase } from '@/lib/template';
+import { DEMO_LABEL, demoProgress, normalizeDemo } from '@/lib/clientDemo';
 import type { ProjectStore } from '@/lib/useProject';
 import type { Nav } from './ProjectApp';
 import { GatePill, InspPill, Meter, TaskPill, toast, toastError } from './ui';
 
 export function FlowChart({ store, nav }: { store: ProjectStore; nav: Nav }) {
-  const { plan, engine } = store;
-  if (!plan || !engine) return null;
+  const { plan, engine, data } = store;
+  if (!plan || !engine || !data) return null;
   const splitStart = FLOW_ROWS.findIndex((r) => r.length > 1);
   const laneId = FLOW_ROWS[splitStart][1];
   const mergeRow = FLOW_ROWS.findIndex((r, i) => i > splitStart && r.some((id) => plan.byPhase[id]?.requires.includes(laneId)));
@@ -47,12 +48,36 @@ export function FlowChart({ store, nav }: { store: ProjectStore; nav: Nav }) {
           const p = plan.byPhase[id];
           if (!p) return null;
           const last = r === lastRow ? ' last' : '';
+          // Demo runs side by side with pre-construction and permits.
+          if (id === 'pre' && row.length === 1) return [node(p, 'main', { gridRow: r + 1, gridColumn: 1 }), <DemoNode key="demo" store={store} nav={nav} row={r + 1} />];
           if (id === laneId) return node(p, 'lane', { gridRow: `${r + 1} / ${mergeRow + 1}`, gridColumn: 2 });
           const inSplit = r >= splitStart && r < mergeRow;
           return node(p, (inSplit ? 'main' : 'span2') + last, { gridRow: r + 1, gridColumn: inSplit ? 1 : '1 / -1' });
         }))}
       </div>
     </div>
+  );
+}
+
+/** Demo in the plan: disconnects, water meter and sewer scope, from the Demo page. */
+function DemoNode({ store, nav, row }: { store: ProjectStore; nav: Nav; row: number }) {
+  const d = normalizeDemo(store.data!.project.demo);
+  const pr = demoProgress(d);
+  const steps = pr.total + 2; // disconnects + meter + scope
+  const done = pr.done + (pr.meterDone ? 1 : 0) + (pr.scoped ? 1 : 0);
+  const started = done > 0 || d.disconnects.some((x) => x.status !== 'todo');
+  const state = pr.allClear && pr.scoped ? 'passed' : started ? 'open' : '';
+  const next = d.disconnects.find((x) => x.status !== 'done' && x.status !== 'na');
+  return (
+    <button className={`node lane ${state}`} style={{ gridRow: row, gridColumn: 2 }} onClick={() => nav.go('demo')}>
+      <h3>Demo</h3>
+      <Meter pct={Math.round((done / steps) * 100)} />
+      <div className="meta">
+        <span className="num">{pr.done}/{pr.total} disconnects · meter {pr.meterDone ? '✓' : '—'} · scope {pr.scoped ? '✓' : '—'}</span>
+        <span className={`pill ${state === 'passed' ? 'ok' : state ? 'go' : 'lock'}`}>{state === 'passed' ? 'Clear for demo' : next ? `${next.service.split(' (')[0]}: ${DEMO_LABEL[next.status]}` : 'In progress'}</span>
+      </div>
+      <span className="lane-note">Runs alongside pre-construction &amp; permits</span>
+    </button>
   );
 }
 

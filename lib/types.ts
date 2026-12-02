@@ -14,6 +14,8 @@ export interface Project {
   features: Partial<Features>;
   code_edition: string;
   schedule: Schedule; // planned phase dates for the Gantt chart
+  client?: Partial<ClientInfo>; // Client tab (migration 0008)
+  demo?: Partial<DemoInfo>; // Demo tab (migration 0008)
   created_by: string | null;
   created_at: string;
 }
@@ -151,6 +153,92 @@ export interface Deficiency {
 export type SheetQuestion = string | { text: string; box?: Box };
 export const questionText = (q: SheetQuestion) => (typeof q === 'string' ? q : q.text);
 export const questionBox = (q: SheetQuestion): Box | undefined => (typeof q === 'string' ? undefined : q.box);
+
+/** A document or photo attached to a Client or Demo record (stored in project-files). */
+export interface FileRef {
+  path: string;
+  name: string;
+  type?: string;
+  size?: number;
+  uploaded_at: string;
+}
+
+// ---- Client tab ---------------------------------------------------------
+export interface Stakeholder {
+  id: string;
+  role: string;
+  name: string;
+  company?: string;
+  phone?: string;
+  email?: string;
+  notes?: string;
+}
+
+export type QuoteStatus = 'estimate' | 'quoted' | 'approved' | 'ordered' | 'paid' | 'declined';
+
+/** One budget line: a material or scope item with its quote and documents. */
+export interface QuoteItem {
+  id: string;
+  category: string;
+  item: string;
+  supplier?: string;
+  amount?: number | null;
+  status: QuoteStatus;
+  notes?: string;
+  files: FileRef[];
+}
+
+export interface ClientInfo {
+  budget: number | null; // contract value or the client's target budget
+  notes: string;
+  stakeholders: Stakeholder[];
+  quotes: QuoteItem[];
+  files: FileRef[]; // general budget and contract documents
+}
+
+// ---- Demo tab -----------------------------------------------------------
+export type DemoStatus = 'todo' | 'requested' | 'scheduled' | 'done' | 'na';
+
+export interface Disconnect {
+  id: string;
+  service: string; // Hydro, Gas, Water, ...
+  provider?: string;
+  status: DemoStatus;
+  requested_on?: string | null;
+  done_on?: string | null;
+  reference?: string; // work order, ticket or account number
+  notes?: string;
+  files: FileRef[];
+}
+
+export interface MeterReturn {
+  status: 'todo' | 'removed' | 'returned' | 'na';
+  serial?: string;
+  final_reading?: string;
+  removed_on?: string | null;
+  returned_on?: string | null;
+  returned_to?: string;
+  receipt?: string;
+  notes?: string;
+  files: FileRef[];
+}
+
+export interface SewerScope {
+  scoped_on?: string | null;
+  company?: string;
+  condition?: 'unknown' | 'good' | 'repair' | 'replace';
+  material?: string;
+  length?: string;
+  findings?: string;
+  video_url?: string;
+  files: FileRef[];
+}
+
+export interface DemoInfo {
+  disconnects: Disconnect[];
+  meter: MeterReturn;
+  sewer: SewerScope;
+}
 
 export interface Profile {
   id: string;

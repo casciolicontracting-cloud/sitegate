@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { fileUrl } from '@/lib/supabase';
+import { DOC_ACCEPT, fileUrl, removeFiles, uploadDocs } from '@/lib/supabase';
 import type { Box } from '@/lib/template';
 import type { GateStatus, TaskStatus } from '@/lib/status';
 import { GATE_LABEL, INSP_LABEL, TASK_LABEL } from '@/lib/status';
-import type { InspStatus } from '@/lib/types';
+import type { FileRef, InspStatus } from '@/lib/types';
 
 // ---- toast -------------------------------------------------------------
 type ToastMsg = { text: string; bad?: boolean; id: number };
@@ -38,6 +38,16 @@ export function Mark() {
       <path d="M256 92 L404 240 L256 388 L108 240 Z" fill="none" stroke="var(--accent)" strokeWidth="40" strokeLinejoin="round" />
       <path d="M188 244 L236 292 L326 196" fill="none" stroke="currentColor" strokeWidth="40" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
+  );
+}
+
+/** "SITEGATE / CONSTRUCTION" wordmark, set like a hotel logotype. */
+export function Wordmark({ small }: { small?: boolean }) {
+  return (
+    <span className={`wordmark${small ? ' sm' : ''}`}>
+      <span className="wm-name">SiteGate</span>
+      <span className="wm-sub">Construction</span>
+    </span>
   );
 }
 
@@ -232,3 +242,75 @@ export function StagedPhotos({ files, onChange }: { files: File[]; onChange: (fi
     </div>
   );
 }
+
+// ---- documents ------------------------------------------------------------
+
+/** Open a stored file in a new tab (opened first so phones don't block the pop-up). */
+export async function openStored(path: string) {
+  const w = window.open('', '_blank');
+  const u = await fileUrl(path);
+  if (!u) { w?.close(); toast('Couldn’t open that file.', true); return; }
+  if (w) w.location.href = u; else window.location.href = u;
+}
+
+const fmtSize = (n?: number) => (!n ? '' : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
+const fileKind = (f: FileRef) => (f.name.split('.').pop() || 'file').toUpperCase().slice(0, 4);
+
+/**
+ * Attached documents (quotes, reports, receipts, photos): open, remove, and attach more.
+ * Uploads go to `folder`; the caller saves the new list.
+ */
+export function FileList({ files, folder, onChange, label = 'Attach file', empty }: {
+  files: FileRef[]; folder: string; onChange: (files: FileRef[]) => Promise<void>; label?: string; empty?: string;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+  async function add(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = [...(e.target.files || [])];
+    e.target.value = '';
+    if (!picked.length) return;
+    setBusy(`Uploading ${picked.length} file${picked.length === 1 ? '' : 's'}…`);
+    try { await onChange([...files, ...(await uploadDocs(folder, picked))]); toast('Attached.'); } catch (err) { toastError(err); } finally { setBusy(null); }
+  }
+  async function del(f: FileRef) {
+    if (!window.confirm(`Remove ${f.name}? This deletes the file.`)) return;
+    setBusy('Removing…');
+    try { await onChange(files.filter((x) => x.path !== f.path)); await removeFiles([f.path]); } catch (err) { toastError(err); } finally { setBusy(null); }
+  }
+  return (
+    <div className="files">
+      {files.length === 0 && empty && <span className="small muted">{empty}</span>}
+      {files.map((f) => (
+        <span key={f.path} className="file-chip">
+          <button type="button" className="file-open" onClick={() => openStored(f.path)} title={f.name}>
+            <span className="file-kind">{fileKind(f)}</span>
+            <span className="file-name">{f.name}</span>
+            {f.size ? <span className="file-size">{fmtSize(f.size)}</span> : null}
+          </button>
+          <button type="button" className="file-del" onClick={() => del(f)} disabled={!!busy} aria-label={`Remove ${f.name}`}>×</button>
+        </span>
+      ))}
+      {busy ? <span className="small muted">{busy}</span> : (
+        <label className="btn btn-sm btn-quiet">
+          + {label}
+          <input type="file" accept={DOC_ACCEPT} multiple hidden onChange={add} />
+        </label>
+      )}
+    </div>
+  );
+}
+
+/** A section that folds closed: summary line always visible, body on tap. */
+export function Fold({ title, meta, open, children, className }: {
+  title: React.ReactNode; meta?: React.ReactNode; open?: boolean; children: React.ReactNode; className?: string;
+}) {
+  return (
+    <details className={`fold${className ? ` ${className}` : ''}`} open={open}>
+      <summary><span className="fold-title">{title}</span>{meta != null && <span className="fold-meta">{meta}</span>}<span className="fold-caret" aria-hidden="true" /></summary>
+      <div className="fold-body">{children}</div>
+    </details>
+  );
+}
+
+/** Dollar amounts: "$12,450". */
+export const money = (n: number | null | undefined) =>
+  n == null || Number.isNaN(n) ? '—' : n.toLocaleString('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 });

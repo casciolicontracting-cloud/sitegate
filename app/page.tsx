@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { RequireAuth, signOut } from '@/components/Auth';
 import { CodeBooks } from '@/components/CodeRefs';
-import { Mark, fmtDate, toastError } from '@/components/ui';
+import { Wordmark, fmtDate, toastError } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import type { Project } from '@/lib/types';
 
@@ -50,7 +50,7 @@ function Projects() {
     <>
       <header className="topbar">
         <div className="wrap">
-          <Link href="/" className="brand"><Mark />SiteGate</Link>
+          <Link href="/" className="brand"><Wordmark small /></Link>
           <span className="grow" />
           <button className="btn btn-sm btn-ghost" onClick={signOut}>Sign out</button>
         </div>

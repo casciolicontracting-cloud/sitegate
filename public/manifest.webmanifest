@@ -4,7 +4,7 @@
   "description": "Stage-gated construction checklists for Ontario custom homes.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f7f8fa",
+  "background_color": "#ffffff",
   "theme_color": "#ffffff",
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
