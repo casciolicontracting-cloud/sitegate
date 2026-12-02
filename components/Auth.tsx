@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
-import { Mark, Toaster } from './ui';
+import { Wordmark, Toaster } from './ui';
 
 export function useSession() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -79,7 +79,7 @@ function AccessCode({ onJoined }: { onJoined: () => void }) {
 
   return (
     <div className="auth">
-      <div className="brand"><Mark />SiteGate</div>
+      <div className="brand brand-lg"><Wordmark /></div>
       <p className="muted">Stage-gated checklists for Ontario custom homes, built from your drawings.</p>
       <form className="panel-box stack" onSubmit={submit}>
         <h2>Enter the job site</h2>

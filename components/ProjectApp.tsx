@@ -12,7 +12,7 @@ import { GanttView, PhotosView, TimelineView } from './Progress';
 import { RoomsView } from './RoomsView';
 import { ClientView } from './ClientView';
 import { DemoView } from './DemoView';
-import { Mark } from './ui';
+import { Wordmark } from './ui';
 
 export type Tab = 'today' | 'flow' | 'client' | 'demo' | 'gantt' | 'timeline' | 'photos' | 'drawings' | 'rooms' | 'inspections' | 'deficiencies' | 'notes' | 'contacts';
 
@@ -70,7 +70,8 @@ export function ProjectApp({ id }: { id: string }) {
     <>
       <header className="topbar">
         <div className="wrap">
-          <Link href="/" className="brand" aria-label="All projects"><Mark /></Link>
+          <Link href="/" className="brand" aria-label="All projects"><Wordmark small /></Link>
+          <span className="topbar-rule" aria-hidden="true" />
           <span className="proj grow">{data?.project.name || 'Loading…'}</span>
           {active && engine && <span className="small num" style={{ opacity: 0.8 }}>{engine.projectProgress().pct}% complete</span>}
         </div>

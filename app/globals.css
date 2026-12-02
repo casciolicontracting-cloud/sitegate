@@ -4,15 +4,16 @@
 :root {
   --bg: #ffffff;
   --surface: #ffffff;
-  --sunk: #f6f5f3;
-  --ink: #111111;
-  --muted: #7a7671;
-  --line: #ebe9e5;
-  --primary: #111111;      /* buttons, selected toggles */
+  --sunk: #f8f5f0;
+  --ink: #1f1b16;
+  --muted: #857a6d;
+  --line: #ece6dc;
+  --primary: #1f1b16;      /* buttons, selected toggles */
   --primary-ink: #ffffff;
-  --accent: #111111;       /* selected tab, progress */
+  --accent: #1f1b16;       /* charcoal: brand, selected tab, progress */
   --accent-ink: #ffffff;
-  --taupe: #9a8a74;        /* quiet highlight */
+  --taupe: #857a6d;        /* quiet highlight */
+  --gold-ink: #1f1b16;     /* (no gold) small highlighted text */
   --blue: #4a5d73;         /* drawings: muted slate */
   --ok: #4c7a5c;
   --warn: #ad7a2c;
@@ -20,11 +21,12 @@
   --lock: #b1aca5;
   --shadow: 0 2px 6px rgb(0 0 0 / 0.04), 0 24px 60px rgb(0 0 0 / 0.12);
   --card: none;
-  --font-d: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  --font-d: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
+  --font-c: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; /* tracked capitals */
   --font-b: 'Inter', system-ui, -apple-system, sans-serif;
   --font-m: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
-  --r: 6px;
-  --r-sm: 4px;
+  --r: 2px;
+  --r-sm: 2px;
   color-scheme: light;
 }
 /* Always light: the app stays white whatever the phone's dark mode setting. */
@@ -402,7 +404,7 @@ h2 { font-size: 1.4rem; }
 h3 { font-size: 1.1rem; }
 .label { font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; color: var(--muted); }
 a { color: var(--ink); text-decoration-color: color-mix(in srgb, var(--ink) 25%, transparent); text-underline-offset: 3px; }
-::selection { background: color-mix(in srgb, var(--taupe) 30%, transparent); }
+::selection { background: color-mix(in srgb, var(--ink) 14%, transparent); }
 
 /* Top bar and section tabs */
 .topbar { background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: saturate(1.2) blur(14px); -webkit-backdrop-filter: saturate(1.2) blur(14px); border-bottom-color: transparent; }
@@ -534,4 +536,80 @@ button.item:hover { background: var(--sunk); }
   main { padding-block: 24px 76px; }
   .stat b { font-size: 1.8rem; }
   .panel-box { padding: 16px; }
+}
+
+
+/* ==========================================================================
+   Hotel-inspired typography (2026-12): wide-tracked serif capitals for titles,
+   condensed tracked capitals for navigation and labels, gold accents, hairline
+   outlined buttons with square corners. Body text stays Inter for site use.
+   ========================================================================== */
+h1 { font-family: var(--font-d); font-weight: 400; text-transform: uppercase; letter-spacing: 0.14em; font-size: 2.2rem; line-height: 1.15; }
+h2 { font-family: var(--font-d); font-weight: 500; letter-spacing: 0.02em; font-size: 1.6rem; }
+h3 { font-family: var(--font-d); font-weight: 600; letter-spacing: 0.01em; font-size: 1.22rem; }
+h1, h2, h3 { font-variation-settings: normal; }
+.label, .field > span, .review-table th { font-family: var(--font-c); font-size: 0.78rem; font-weight: 500; letter-spacing: 0.24em; text-transform: uppercase; color: var(--muted); }
+.page-head .label, .today-head .label { color: var(--muted); }
+
+/* Wordmark */
+.brand { gap: 10px; }
+.wordmark { display: inline-flex; flex-direction: column; align-items: center; line-height: 1; color: var(--accent); }
+.wm-name { font-family: var(--font-d); font-weight: 500; font-size: 1.35rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.wm-sub { font-family: var(--font-c); font-weight: 500; font-size: 0.56rem; letter-spacing: 0.42em; text-transform: uppercase; color: var(--ink); margin-top: 4px; padding-left: 0.42em; }
+.wordmark.sm .wm-name { font-size: 1.05rem; }
+.wordmark.sm .wm-sub { font-size: 0.48rem; letter-spacing: 0.38em; margin-top: 3px; }
+.brand-lg .wm-name { font-size: 2.4rem; }
+.brand-lg .wm-sub { font-size: 0.72rem; margin-top: 8px; }
+.auth .brand { justify-content: center; margin-bottom: 8px; }
+.topbar-rule { width: 1px; height: 26px; background: var(--line); flex: none; }
+.topbar .proj { font-family: var(--font-d); font-weight: 500; font-size: 1.2rem; letter-spacing: 0.02em; }
+.topbar .small.num { font-family: var(--font-c); letter-spacing: 0.16em; text-transform: uppercase; opacity: 1 !important; color: var(--muted); }
+
+/* Navigation: condensed tracked capitals, gold for the current section */
+.tabs button { font-family: var(--font-c); font-size: 0.88rem; font-weight: 500; letter-spacing: 0.2em; color: var(--ink); padding: 14px 12px 13px; }
+.tabs button[aria-selected='true'] { color: var(--gold-ink); border-bottom-color: var(--accent); }
+.subtabs button { font-family: var(--font-c); font-size: 0.84rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; }
+.subtabs button[aria-selected='true'] { color: var(--gold-ink); border-bottom-color: var(--accent); }
+
+/* Buttons: hairline outline, tracked capitals, square corners */
+.btn { font-family: var(--font-c); font-size: 0.86rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; border-radius: var(--r-sm); border-color: color-mix(in srgb, var(--ink) 45%, transparent); background: transparent; padding: 0 20px; }
+.btn:hover { border-color: var(--ink); color: var(--ink); }
+.btn-sm { font-size: 0.78rem; letter-spacing: 0.16em; padding: 0 14px; }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.btn-primary:hover { opacity: 0.82; color: var(--primary-ink); }
+.btn-ok { color: #fff; }
+.btn-ok:hover { color: #fff; opacity: 0.9; }
+.btn-ghost, .btn-quiet { border-color: transparent; background: transparent; }
+.btn-quiet { border-color: var(--line); }
+.btn-danger { color: #fff; }
+.btn-danger-text, .btn-danger-text:hover { color: var(--bad); }
+.btn-link { font-family: var(--font-c); font-size: 0.84rem; letter-spacing: 0.16em; text-transform: uppercase; text-decoration: none; color: var(--ink); border-bottom: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); padding-bottom: 1px; }
+.toggles button { font-family: var(--font-c); font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; border-radius: var(--r-sm); }
+.toggles button[aria-pressed='true'] { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.seg button { font-family: var(--font-c); letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.82rem; }
+.pill { font-family: var(--font-c); font-size: 0.74rem; letter-spacing: 0.14em; text-transform: uppercase; border-radius: 0; background: none !important; padding: 0; }
+.pill::before { width: 5px; height: 5px; }
+.steps-bar span { font-family: var(--font-c); letter-spacing: 0.16em; text-transform: uppercase; font-weight: 500; }
+
+/* Figures in the serif, gold progress line */
+.stat b { font-family: var(--font-d); font-weight: 500; font-size: 2.4rem; letter-spacing: 0.01em; }
+.stat b.stat-word { font-size: 1.55rem; }
+.meter > i { background: var(--accent); }
+.g-bar > i, .k-bar { background: var(--accent); }
+.k-bar { background: linear-gradient(90deg, var(--accent) 50%, var(--sunk) 50%); }
+.tl-dot { background: var(--accent); }
+.fold-caret::before, .fold-caret::after { background: var(--accent); }
+.fold-title .t, .item .t { font-weight: 500; }
+.file-kind { font-family: var(--font-c); letter-spacing: 0.16em; color: var(--muted); }
+.count { font-family: var(--font-b); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+.check input { accent-color: var(--ink); }
+.dot.verified, .dot.passed { background: var(--ok); border-color: var(--ok); }
+
+@media (max-width: 640px) {
+  h1 { font-size: 1.65rem; letter-spacing: 0.1em; }
+  h2 { font-size: 1.4rem; }
+  .tabs button { font-size: 0.8rem; letter-spacing: 0.16em; padding-inline: 9px; }
+  .wordmark.sm .wm-sub { display: none; }
+  .topbar .small.num { display: none; }
 }

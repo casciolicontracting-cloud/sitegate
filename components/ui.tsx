@@ -41,6 +41,16 @@ export function Mark() {
   );
 }
 
+/** "SITEGATE / CONSTRUCTION" wordmark, set like a hotel logotype. */
+export function Wordmark({ small }: { small?: boolean }) {
+  return (
+    <span className={`wordmark${small ? ' sm' : ''}`}>
+      <span className="wm-name">SiteGate</span>
+      <span className="wm-sub">Construction</span>
+    </span>
+  );
+}
+
 // ---- pills -------------------------------------------------------------
 const TASK_TONE: Record<TaskStatus, string> = { ready: 'go', active: 'go', review: 'warn', verified: 'ok' };
 const GATE_TONE: Record<GateStatus, string> = { open: 'go', ready: 'warn', passed: 'ok' };
