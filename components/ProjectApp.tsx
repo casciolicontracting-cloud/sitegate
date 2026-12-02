@@ -31,7 +31,7 @@ const GROUPS: Array<{ label: string; tabs: Array<[Tab, string]> }> = [
   { label: 'Client', tabs: [['client', 'Client']] },
   { label: 'Drawings', tabs: [['drawings', 'Sheets'], ['rooms', 'Rooms']] },
   { label: 'Site log', tabs: [['inspections', 'Inspections'], ['deficiencies', 'Deficiencies'], ['notes', 'Notes & questions']] },
-  { label: 'Progress', tabs: [['gantt', 'Gantt chart'], ['timeline', 'Timeline'], ['photos', 'Photos']] },
+  { label: 'Schedule', tabs: [['gantt', 'Gantt chart'], ['timeline', 'Timeline'], ['photos', 'Photos']] },
   { label: 'Contacts', tabs: [['contacts', 'Contacts']] },
 ];
 const TABS = GROUPS.flatMap((g) => g.tabs);
