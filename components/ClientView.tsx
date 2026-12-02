@@ -27,7 +27,7 @@ export function ClientView({ store }: { store: ProjectStore }) {
     <div className="stack-lg">
       <header className="page-head">
         <span className="label">{data.project.owner_name || 'Client'}</span>
-        <h1>Client</h1>
+        <h1>Client relations</h1>
       </header>
 
       <div className="stats">

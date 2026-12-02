@@ -28,7 +28,7 @@ export interface Nav {
 const GROUPS: Array<{ label: string; tabs: Array<[Tab, string]> }> = [
   { label: 'Today', tabs: [['today', 'Today']] },
   { label: 'Plan', tabs: [['flow', 'Plan'], ['demo', 'Demo']] }, // Demo opens from its phase on the plan
-  { label: 'Client', tabs: [['client', 'Client']] },
+  { label: 'Client relations', tabs: [['client', 'Client relations']] },
   { label: 'Drawings', tabs: [['drawings', 'Sheets'], ['rooms', 'Rooms']] },
   { label: 'Site log', tabs: [['inspections', 'Inspections'], ['deficiencies', 'Deficiencies'], ['notes', 'Notes & questions']] },
   { label: 'Schedule', tabs: [['gantt', 'Gantt chart'], ['timeline', 'Timeline']] },
