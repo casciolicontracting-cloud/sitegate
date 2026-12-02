@@ -613,3 +613,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
   .wordmark.sm .wm-sub { display: none; }
   .topbar .small.num { display: none; }
 }
+
+/* Rooms as folds (Rooms tab and per-room checklist sections) */
+.room-folds { margin-top: 10px; }
+.drawer .fold { background: transparent; }
+.room-fold .fold-body { gap: 10px; }
+.room-fold .spec-table { gap: 12px; }

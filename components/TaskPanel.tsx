@@ -218,30 +218,28 @@ export function TaskPanel({ store, nav, taskKey, onClose }: { store: ProjectStor
       <section>
         <div className="section-head" style={{ margin: 0 }}><h3>Checklist</h3><span className="small muted num">{engine.checksDone(t)}/{t.checks.length}</span></div>
         <div className="checks">{t.checks.filter((c) => !c.group).map(checkRow)}</div>
-        {t.groups.map((g) => {
+        {t.groups.length > 0 && <div className="fold-list room-folds">{t.groups.map((g) => {
           const items = t.checks.filter((c) => c.group === g.id);
           const done = engine.checksDone(t, g.id);
           const sheet = engine.sheetById(g.room.sheet);
           return (
-            <div key={g.id} className="room-group">
-              <div className="room-group-head">
-                <div className="stack" style={{ gap: 2 }}>
-                  <h4>{g.label}</h4>
-                  <span className="small muted num">{done}/{items.length}</span>
-                </div>
-                <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-                  {sheet && g.room.box && (
+            <Fold key={g.id} className="room-fold"
+              title={<span className="t">{g.label}</span>}
+              meta={<span className={`small num ${done === items.length ? '' : 'muted'}`}>{done === items.length ? '✓ ' : ''}{done}/{items.length}</span>}>
+              {((sheet && g.room.box) || (!verified && done < items.length)) && (
+                <div className="row between" style={{ gap: 8 }}>
+                  {sheet && g.room.box ? (
                     <span className="room-thumb"><DrawingCrop path={sheet.image_path} box={g.room.box} label={sheet.number || 'Plan'} onOpen={() => open(sheet, g.room.box)} /></span>
-                  )}
+                  ) : <span />}
                   {!verified && done < items.length && (
                     <button className="btn btn-sm" onClick={() => setChecks(items.map((c) => c.id), true)}>Room done</button>
                   )}
                 </div>
-              </div>
+              )}
               <div className="checks">{items.map(checkRow)}</div>
-            </div>
+            </Fold>
           );
-        })}
+        })}</div>}
       </section>
 
       <section>
