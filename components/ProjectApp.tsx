@@ -27,7 +27,7 @@ export interface Nav {
 // Top-level sections; a section with more than one page shows them as a second row.
 const GROUPS: Array<{ label: string; tabs: Array<[Tab, string]> }> = [
   { label: 'Today', tabs: [['today', 'Today']] },
-  { label: 'Plan', tabs: [['flow', 'Phases'], ['demo', 'Demo']] },
+  { label: 'Plan', tabs: [['flow', 'Plan'], ['demo', 'Demo']] }, // Demo opens from its phase on the plan
   { label: 'Client', tabs: [['client', 'Client']] },
   { label: 'Drawings', tabs: [['drawings', 'Sheets'], ['rooms', 'Rooms']] },
   { label: 'Site log', tabs: [['inspections', 'Inspections'], ['deficiencies', 'Deficiencies'], ['notes', 'Notes & questions']] },
@@ -36,6 +36,8 @@ const GROUPS: Array<{ label: string; tabs: Array<[Tab, string]> }> = [
 ];
 const TABS = GROUPS.flatMap((g) => g.tabs);
 const groupOf = (t: Tab) => GROUPS.find((g) => g.tabs.some(([k]) => k === t))!;
+/** Pages shown as sub-tabs (Demo is reached from its phase on the plan instead). */
+const subTabs = (t: Tab) => groupOf(t).tabs.filter(([k]) => k !== 'demo');
 
 export function ProjectApp({ id }: { id: string }) {
   const store = useProject(id);
@@ -92,10 +94,10 @@ export function ProjectApp({ id }: { id: string }) {
           </div>
         </nav>
       )}
-      {active && groupOf(tab).tabs.length > 1 && (
+      {active && subTabs(tab).length > 1 && (
         <div className="wrap subtabs-wrap">
           <div className="subtabs" role="tablist" aria-label={groupOf(tab).label}>
-            {groupOf(tab).tabs.map(([k, label]) => (
+            {subTabs(tab).map(([k, label]) => (
               <button key={k} role="tab" aria-selected={tab === k} onClick={() => nav.go(k)}>
                 {label}
                 {k === 'deficiencies' && openDefs > 0 && <span className="count num">{openDefs}</span>}

@@ -29,7 +29,8 @@ export function DemoView({ store, nav }: { store: ProjectStore; nav: Nav }) {
   return (
     <div className="stack-lg">
       <header className="page-head">
-        <span className="label">Before demolition</span>
+        <button className="btn-link" style={{ alignSelf: 'flex-start' }} onClick={() => nav.go('flow')}>← Construction plan</button>
+        <span className="label">Runs alongside pre-construction &amp; permits</span>
         <h1>Demo</h1>
       </header>
 
