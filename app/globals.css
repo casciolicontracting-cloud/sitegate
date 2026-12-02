@@ -619,3 +619,15 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .drawer .fold { background: transparent; }
 .room-fold .fold-body { gap: 10px; }
 .room-fold .spec-table { gap: 12px; }
+
+/* Gantt: drag a bar to move it, drag an end to resize */
+.g-bar { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; overflow: visible; }
+.g-bar > i { border-radius: inherit; }
+.g-bar.dragging { cursor: grabbing; box-shadow: 0 4px 14px rgb(0 0 0 / 0.18); z-index: 3; }
+.g-bar > em { white-space: nowrap; pointer-events: none; }
+.g-handle { position: absolute; top: -4px; bottom: -4px; width: 14px; cursor: ew-resize; touch-action: none; z-index: 2; }
+.g-handle.start { left: -7px; }
+.g-handle.end { right: -7px; }
+.g-handle::after { content: ''; position: absolute; top: 6px; bottom: 6px; left: 6px; width: 2px; border-radius: 1px; background: var(--ink); opacity: 0; transition: opacity 0.15s; }
+.g-bar:hover .g-handle::after, .g-bar.dragging .g-handle::after { opacity: 0.55; }
+@media (pointer: coarse) { .g-handle { width: 22px; } .g-handle.start { left: -11px; } .g-handle.end { right: -11px; } .g-handle::after { left: 10px; opacity: 0.45; } }

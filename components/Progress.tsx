@@ -180,6 +180,9 @@ export function GanttView({ store, nav }: { store: ProjectStore; nav: Nav }) {
   const [edit, setEdit] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ start: string; end: string }>({ start: '', end: '' });
   const [busy, setBusy] = useState(false);
+  // Dragging a bar: move it (body) or stretch it (either end). Dates snap to whole days.
+  const [drag, setDrag] = useState<{ id: string; mode: 'move' | 'start' | 'end'; x0: number; start: string; end: string; delta: number } | null>(null);
+  const dragged = useRef(false);
   const box = useRef<HTMLDivElement>(null);
   // Open with today in view, a little in from the left.
   useEffect(() => {
@@ -188,17 +191,30 @@ export function GanttView({ store, nav }: { store: ProjectStore; nav: Nav }) {
   }, [scale, !!data]);
   if (!data || !plan || !engine) return null;
 
-  const planned = plannedDates(plan, data);
+  const sched = data.project.schedule || {};
+  const base = plannedDates(plan, data);
+  /** The dragged phase's dates as they stand under the finger. */
+  const dragDates = (d: NonNullable<typeof drag>) => {
+    let start = d.mode === 'end' ? d.start : addDays(d.start, d.delta);
+    let end = d.mode === 'start' ? d.end : addDays(d.end, d.delta);
+    if (end < start) { if (d.mode === 'start') start = end; else end = start; }
+    return { start, end };
+  };
+  // While dragging, later phases follow live, exactly as they will once saved.
+  const planned = drag && drag.delta
+    ? plannedDates(plan, { ...data, project: { ...data.project, schedule: { ...sched, phases: { ...(sched.phases || {}), [drag.id]: dragDates(drag) } } } })
+    : base;
   const now = today();
   const rows = plan.phases.map((p) => ({ p, plan: planned[p.id], actual: actualDates(p, data, engine), prog: engine.phaseProgress(p), gate: engine.gateStatus(p) }));
   const insps = plan.phases.flatMap((p) => p.insps.map((i) => ({ p: p.id, i, st: data.insps[i.key] })))
     .map(({ p, i, st }) => ({ p, name: i.name, status: st?.status || 'pending', day: st?.status === 'passed' || st?.status === 'na' ? dayOf(st.updated_at) : st?.scheduled_on || null }))
     .flatMap((m) => (m.day ? [{ ...m, day: m.day }] : []));
 
-  const days = [...rows.flatMap((r) => [r.plan.start, r.plan.end, r.actual?.start, r.actual?.end]), now].filter((x): x is string => !!x);
+  // The date range comes from the saved plan (plus room to drag into), so it holds still mid-drag.
+  const days = [...plan.phases.flatMap((p) => [base[p.id].start, base[p.id].end]), ...rows.flatMap((r) => [r.actual?.start, r.actual?.end]), now].filter((x): x is string => !!x);
   // Start on the 1st of a month so the month labels never crowd each other.
   const from = addDays(days.reduce((m, x) => (x < m ? x : m)), -3).slice(0, 8) + '01';
-  const to = addDays(days.reduce((m, x) => (x > m ? x : m)), 7);
+  const to = addDays(days.reduce((m, x) => (x > m ? x : m)), 45);
   const px = DAY_PX[scale];
   const width = (daysBetween(from, to) + 1) * px;
   const x = (day: string) => daysBetween(from, day) * px;
@@ -216,9 +232,30 @@ export function GanttView({ store, nav }: { store: ProjectStore; nav: Nav }) {
     setBusy(true);
     try { await store.updateProject({ schedule }); toast(msg); setEdit(null); } catch (e) { toastError(e); } finally { setBusy(false); }
   }
-  const sched = data.project.schedule || {};
   const startEdit = (p: PlanPhase) => { setEdit(p.id); setDraft({ start: planned[p.id].start, end: planned[p.id].end }); };
   const editing = edit ? plan.byPhase[edit] : null;
+
+  function grab(e: React.PointerEvent<HTMLElement>, p: PlanPhase, mode: 'move' | 'start' | 'end') {
+    if (busy || e.button > 0) return;
+    e.stopPropagation();
+    (e.currentTarget.closest('.g-bar') as HTMLElement).setPointerCapture(e.pointerId);
+    dragged.current = false;
+    setDrag({ id: p.id, mode, x0: e.clientX, start: base[p.id].start, end: base[p.id].end, delta: 0 });
+  }
+  function slide(e: React.PointerEvent<HTMLElement>) {
+    if (!drag) return;
+    const delta = Math.round((e.clientX - drag.x0) / px);
+    if (delta !== drag.delta) { dragged.current = true; setDrag({ ...drag, delta }); }
+  }
+  function drop() {
+    if (!drag) return;
+    const d = drag;
+    setDrag(null);
+    if (!d.delta) { startEdit(plan!.byPhase[d.id]); return; }
+    const next = dragDates(d);
+    if (edit === d.id) setDraft(next);
+    void save({ ...sched, phases: { ...(sched.phases || {}), [d.id]: next } }, `${plan!.byPhase[d.id].short}: ${fmtDate(next.start)} – ${fmtDate(next.end)}`);
+  }
   const late = rows.filter((r) => LATE(r.plan.end, r.gate === 'passed'));
 
   return (
@@ -226,7 +263,7 @@ export function GanttView({ store, nav }: { store: ProjectStore; nav: Nav }) {
       <div className="row between">
         <div className="stack" style={{ gap: 4 }}>
           <h1>Gantt chart</h1>
-          <span className="small muted">Planned dates per phase against what&apos;s actually happened. Tap a phase to change its dates; later phases move with it.</span>
+          <span className="small muted">Planned dates per phase against what&apos;s actually happened. Drag a bar to move it, drag either end to make it longer or shorter, or tap it to type dates. Later phases move with it.</span>
         </div>
         <div className="seg" role="group" aria-label="Zoom">
           <button aria-pressed={scale === 'week'} onClick={() => setScale('week')}>Weeks</button>
@@ -259,11 +296,15 @@ export function GanttView({ store, nav }: { store: ProjectStore; nav: Nav }) {
                 <span className="t">{r.p.short}</span>
                 <span className="small muted num">{r.prog.pct}%</span>
               </button>
-              <div className="g-track" onClick={() => startEdit(r.p)}>
+              <div className="g-track" onClick={() => { if (dragged.current) { dragged.current = false; return; } startEdit(r.p); }}>
                 {ticks.filter((t) => t.major).map((t) => <i key={t.day} className="g-grid" style={{ left: x(t.day) }} />)}
-                <span className={`g-bar ${tone}`} style={span(r.plan.start, r.plan.end)} title={`Planned ${fmtDate(r.plan.start)} to ${fmtDate(r.plan.end)}`}>
+                <span className={`g-bar ${tone}${drag?.id === r.p.id ? ' dragging' : ''}`} style={span(r.plan.start, r.plan.end)} title={`Planned ${fmtDate(r.plan.start)} to ${fmtDate(r.plan.end)}. Drag to move, drag an end to resize.`}
+                  onPointerDown={(e) => grab(e, r.p, 'move')} onPointerMove={slide} onPointerUp={drop} onPointerCancel={() => setDrag(null)}
+                  onClick={(e) => e.stopPropagation()}>
                   <i style={{ width: `${r.prog.pct}%` }} />
-                  <em>{r.prog.pct}%</em>
+                  <em>{drag?.id === r.p.id ? `${fmtDate(r.plan.start).replace(/, \d{4}$/, '')} – ${fmtDate(r.plan.end).replace(/, \d{4}$/, '')}` : `${r.prog.pct}%`}</em>
+                  <b className="g-handle start" onPointerDown={(e) => grab(e, r.p, 'start')} aria-hidden="true" />
+                  <b className="g-handle end" onPointerDown={(e) => grab(e, r.p, 'end')} aria-hidden="true" />
                 </span>
                 {r.actual && <span className="g-actual" style={span(r.actual.start, r.actual.end || now)} title={`Actual ${fmtDate(r.actual.start)} to ${r.actual.end ? fmtDate(r.actual.end) : 'now'}`} />}
                 {insps.filter((m) => m.p === r.p.id).map((m) => (
