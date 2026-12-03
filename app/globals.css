@@ -631,3 +631,14 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .g-handle::after { content: ''; position: absolute; top: 6px; bottom: 6px; left: 6px; width: 2px; border-radius: 1px; background: var(--ink); opacity: 0; transition: opacity 0.15s; }
 .g-bar:hover .g-handle::after, .g-bar.dragging .g-handle::after { opacity: 0.55; }
 @media (pointer: coarse) { .g-handle { width: 22px; } .g-handle.start { left: -11px; } .g-handle.end { right: -11px; } .g-handle::after { left: 10px; opacity: 0.45; } }
+
+/* Tabs: Cutive Mono — a refined typewriter face, one weight, so the current tab is marked by colour and underline */
+:root { --font-t: 'Cutive Mono', 'Courier New', ui-monospace, monospace; }
+.tabs button { font-family: var(--font-t); font-size: 0.86rem; font-weight: 400; letter-spacing: 0.08em; color: var(--muted); }
+.tabs button[aria-selected='true'] { font-weight: 400; color: var(--ink); }
+.subtabs button { font-family: var(--font-t); font-size: 0.84rem; font-weight: 400; letter-spacing: 0.06em; }
+.subtabs button[aria-selected='true'] { font-weight: 400; }
+@media (max-width: 640px) { .tabs button { font-size: 0.8rem; letter-spacing: 0.06em; } }
+/* Cutive Mono has one weight: thicken it slightly with a fine stroke */
+.tabs button, .subtabs button { -webkit-text-stroke: 0.35px currentColor; paint-order: stroke fill; }
+.tabs button[aria-selected='true'], .subtabs button[aria-selected='true'] { -webkit-text-stroke: 0.5px currentColor; }
