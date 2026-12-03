@@ -632,9 +632,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .g-bar:hover .g-handle::after, .g-bar.dragging .g-handle::after { opacity: 0.55; }
 @media (pointer: coarse) { .g-handle { width: 22px; } .g-handle.start { left: -11px; } .g-handle.end { right: -11px; } .g-handle::after { left: 10px; opacity: 0.45; } }
 
-/* Tabs: Jost — clean geometric capitals, easier to read than the condensed face */
-:root { --font-t: 'Jost', 'Futura', 'Century Gothic', system-ui, sans-serif; }
-.tabs button { font-family: var(--font-t); font-size: 0.8rem; font-weight: 500; letter-spacing: 0.12em; }
-.subtabs button { font-family: var(--font-t); font-size: 0.8rem; font-weight: 400; letter-spacing: 0.1em; }
-.subtabs button[aria-selected='true'] { font-weight: 500; }
-@media (max-width: 640px) { .tabs button { font-size: 0.74rem; letter-spacing: 0.1em; } }
+/* Tabs: Cutive Mono — a refined typewriter face, one weight, so the current tab is marked by colour and underline */
+:root { --font-t: 'Cutive Mono', 'Courier New', ui-monospace, monospace; }
+.tabs button { font-family: var(--font-t); font-size: 0.86rem; font-weight: 400; letter-spacing: 0.08em; color: var(--muted); }
+.tabs button[aria-selected='true'] { font-weight: 400; color: var(--ink); }
+.subtabs button { font-family: var(--font-t); font-size: 0.84rem; font-weight: 400; letter-spacing: 0.06em; }
+.subtabs button[aria-selected='true'] { font-weight: 400; }
+@media (max-width: 640px) { .tabs button { font-size: 0.8rem; letter-spacing: 0.06em; } }
